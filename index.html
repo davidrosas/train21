@@ -34,9 +34,9 @@ main{flex:1;overflow:auto;position:relative}
 .hands{align-content:center;display:grid;gap:4px 8px;justify-content:center;justify-items:center}
 .hand{display:flex;flex-direction:column;align-items:center;border-radius:10px;font-size:14px;line-height:20px}.multi .hand{padding:4px 5px 0}
 .hand.on{background:#ffffff1f;box-shadow:0 0 0 2px #fff}
-.cards{display:flex;transition:padding-left .25s}
+.cards{display:flex}
 .card{width:var(--cw);aspect-ratio:5/7;background:var(--card);border-radius:calc(var(--cw)*.07);position:relative;color:#15181b;box-shadow:-1px 1px 4px #0006;flex:none;font-size:var(--cw)}
-.card+.card{margin-left:calc(var(--st,calc(var(--cw)*.28)) - var(--cw));transition:margin-left .25s}
+.card+.card{margin-left:calc(var(--st,calc(var(--cw)*.28)) - var(--cw))}
 .card.r{color:var(--red)}
 .card svg{position:absolute;inset:0;width:100%;height:100%}
 .in{animation:in .22s both cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translate(40vw,-12vh)}}

@@ -159,9 +159,11 @@ function viewPlay() {
 function fit() {
   const p = $('.play'); if (!p) return;
   const W = p.clientWidth - 12, half = (p.clientHeight - 12 - 36 - 8) / 2 - 26, pc = $('#pc'), hs = [...pc.querySelectorAll('.cards')], n = hs.length;
-  const lay = (el, w, cw) => { const k = el.children.length; el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * .25, (w - cw) / (k - 1)) : cw) + 'px');
+  const lay = (el, w, cw) => { const k = el.children.length, on = x => { x.style.transition = x.row === el && el.was === cw + '/' + w ? 'padding-left .25s,margin-left .25s' : 'none'; };
+    on(el); for (const c of el.children) on(c); // only cards already lying in this row may slide; a new one goes straight to its place
+    el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * .25, (w - cw) / (k - 1)) : cw) + 'px');
     // Placed as if it were two cards, and more are added to the right, so a new card doesn't move the others until space runs out.
-    const st = Math.min(cw * .25, (w - cw) / Math.max(1, k - 1)); el.style.width = w + 'px'; el.style.paddingLeft = Math.max(0, Math.min((w - cw * 1.25) / 2, w - cw - st * (k - 1))) + 'px'; };
+    const st = Math.min(cw * .25, (w - cw) / Math.max(1, k - 1)); el.style.width = w + 'px'; el.style.paddingLeft = Math.max(0, Math.min((w - cw * 1.25) / 2, w - cw - st * (k - 1))) + 'px'; el.was = cw + '/' + w; el.row = el; for (const c of el.children) c.row = el; };
   const one = Math.max(40, Math.min(150, W / 1.9, half / 1.4 * .88)); lay($('#dc'), W, one);
   pc.style.gridTemplateColumns = ''; if (n < 2) return hs.forEach(h => lay(h, W, one));
   let best = 0, cols = n, colW = 0;
@@ -337,6 +339,11 @@ function viewRules() {
 
 // ---------- wiring ----------
 let look = '', turned = -1e4;
+// Money on the table has left your bankroll until the hand is over and its last card is down.
+function bank() {
+  const out = G.hands.reduce((a, h) => a + h.bet, 0) + (G.ins || 0);
+  return G.phase === 'play' || G.phase === 'ins' ? S.bal - out : U.tab === 'play' && G.phase === 'done' && rest ? S.bal - G.net - out : S.bal;
+}
 function draw() {
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   if (U.tab !== 'play') { clearTimeout(hurry.t); hurry = {}; }
@@ -345,7 +352,7 @@ function draw() {
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const now = U.tab + !!U.left + [...main.querySelectorAll('.todo [data-a],.sheet,.bar [data-a]')].map(e => e.dataset.a || 'sheet'); if (now !== look) { look = now; turned = performance.now(); }
-  if (!(U.tab === 'play' && G.phase === 'done' && rest) || !$('#bal').textContent) $('#bal').textContent = usd(S.bal);
+  $('#bal').textContent = usd(bank());
   if (U.sheet && U.tab === 'play') $('#back').focus();
   else if (f?.a) [...document.querySelectorAll(`[data-a="${f.a}"]`)].find(b => b.dataset.v === f.v && b.dataset.k === f.k)?.focus({ preventScroll: true });
   snap();
