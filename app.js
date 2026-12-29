@@ -240,7 +240,7 @@ function viewRules() {
   ${opt('warn', 'When you pick the wrong play', 'Either way it goes on your record.', [['before', 'Stop me first'], ['after', 'Play it, then tell me']])}
   ${opt('tray', 'Discard tray', 'Start with numbers, then take them away as your eye improves.', [['num', 'Numbers'], ['lines', 'Lines only'], ['bare', 'Bare']])}
   ${opt('every', 'Ask me the count', 'You can also press Quiz me at any point.', [[0, 'Never'], [2, 'Every 2 rounds'], [4, 'Every 4'], [8, 'Every 8']])}
-  ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10. Learn the chart first.', [[false, 'Off'], [true, 'On']])}
+  ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10, and offers insurance, which is right only at +3 or higher. Learn the chart first.', [[false, 'Off'], [true, 'On']])}
   ${opt('totals', 'Show hand totals', '', yn)}</section>
   <section><h2>Table</h2><p class="dim">These defaults match the chart in your current app. Changes start with the next deal, and the chart follows them.</p>
   ${opt('decks', 'Decks', '', [[4, '4'], [6, '6'], [8, '8']])}${opt('cut', 'Decks left behind the cut card', '', [[1, '1'], [1.5, '1\u00bd'], [2, '2']])}

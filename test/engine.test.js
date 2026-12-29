@@ -119,3 +119,12 @@ test('decks left is judged to the nearest full deck', () => {
   const g = B.table({ ...B.SETTINGS }); g.pos = g.tray = 52 * 2 + 10; const k = B.count(g); assert.equal(k.left, 4); assert.equal(k.tc, k.rc / 4);
   for (let c = 13; c < 288; c++) assert.ok(B.leftOk(B.full(6 - c / 52), 6 - c / 52));
 });
+
+test('insurance is offered only with count-based plays on', () => {
+  for (const dev of [false, true]) { const g = B.table({ ...B.SETTINGS, dev }); let aces = 0, asked = 0, bj = 0;
+    for (let i = 0; i < 3000; i++) { B.sweep(g, { ...B.SETTINGS, dev }); B.deal(g, 10); if (B.val(g.dealer[0]) !== 11) continue;
+      aces++; if (g.phase === 'ins') asked++; else if (B.total(g.dealer).t === 21) { bj++; assert.equal(g.phase, 'done'); assert.equal(g.ins, 0); } }
+    assert.ok(aces > 100); assert.equal(asked, dev ? aces : 0); if (!dev) assert.ok(bj > 20); }
+  const s = B.blank(); for (const key of ['i0-11', 'h16-10']) B.apply(s, { t: 'dec', d: '2026-01-02', key, pick: 'I', want: 'N' });
+  assert.deepEqual(B.weak(s).map(x => x.key), ['h16-10']); s.set.dev = true; assert.equal(B.weak(s).length, 2);
+});

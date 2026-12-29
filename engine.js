@@ -113,7 +113,8 @@ const BJ = (() => {
     const h = { c: [], bet }; g.hands = [h]; g.bet = bet; g.hole = true;
     h.c.push(draw(g)); g.dealer.push(draw(g)); h.c.push(draw(g)); g.dealer.push(draw(g));
     g.phase = 'play';
-    if (val(g.dealer[0]) === 11) g.phase = 'ins'; else peek(g);
+    // Insurance only pays at high counts, so it is offered only when count-based plays are on.
+    if (val(g.dealer[0]) === 11 && g.r.dev) g.phase = 'ins'; else peek(g);
   }
   function peek(g) {
     if (total(g.dealer).t === 21 || isBJ(g, g.hands[0])) finish(g); else g.phase = 'play';
@@ -222,7 +223,7 @@ const BJ = (() => {
   }
   const misses = c => (c.re.match(/0/g) || []).length;
   // Cells still being missed, worst first. A cell leaves after 8 clean answers in a row.
-  const weak = s => Object.entries(s.cells).filter(([, c]) => misses(c)).map(([key, c]) => ({ key, ...c, m: misses(c) }))
+  const weak = s => Object.entries(s.cells).filter(([key, c]) => misses(c) && (key[0] !== 'i' || s.set.dev)).map(([key, c]) => ({ key, ...c, m: misses(c) }))
     .sort((a, b) => b.m / b.re.length * Math.sqrt(b.m) - a.m / a.re.length * Math.sqrt(a.m) || b.x - a.x);
 
   // ---------- hand drill ----------
