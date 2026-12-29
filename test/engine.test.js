@@ -145,3 +145,9 @@ test('results can be reset without losing the mistakes list', () => {
   assert.equal(JSON.stringify(s.cells), cells); assert.equal(JSON.stringify(s.chk), chk); assert.equal(s.set.h17, true);
   B.apply(s, { t: 'hand', d, net: 25, nets: [25], tc: 1, aud: [5, 2, 0, 0] }); assert.equal(s.log.length, 1); assert.deepEqual(s.line, [0, 25]);
 });
+
+test('mistakes can be reset without losing results', () => {
+  const s = B.blank(), d = '2026-01-02'; B.apply(s, { t: 'dec', d, key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'dec', d: '2026-01-05', key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'chk', rc: 1 });
+  B.apply(s, { t: 'hand', d, net: -25, nets: [-25], tc: 1, aud: [5, 2, 0, 0] }); const keep = JSON.stringify([s.bal, s.line, s.log, s.total, s.aud]); B.apply(s, { t: 'reset', only: 'miss' });
+  assert.equal(JSON.stringify([s.bal, s.line, s.log, s.total, s.aud]), keep); assert.deepEqual(s.cells, {}); assert.equal(s.chk.n, 0); assert.deepEqual(Object.keys(s.days), [d]); assert.deepEqual([s.days[d].h, s.days[d].n, s.days[d].x], [1, 0, 0]);
+});

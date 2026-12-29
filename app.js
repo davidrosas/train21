@@ -152,7 +152,7 @@ function viewPlay() {
   paint(`<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
   <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div>${gone || !G.hands.length ? '' : `<div class="who">Dealer<b>${late(dealT)}</b></div>`}</div>
   <div class="mid"><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span></div>
-  <div class="seat">${lone && !gone ? `<div class="who">You${youT}</div>` : ''}<div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet());
+  <div class="seat">${lone && !gone ? `<div class="who">You${youT}</div>` : ''}<div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + (q?.done && U.replay ? replay(q) : sheet()));
 }
 // Card size depends only on the space and the number of hands, never on how many cards are out,
 // so hitting never shrinks anything. Cards overlap down to the corner index, tighter only if a long hand would not fit.
@@ -191,12 +191,26 @@ function choose(a) {
   play(a);
 }
 function settle() {
+  (G.past ||= []).push(seen()); // every hand of this shoe, for going back over a missed count
   const cs = G.shoe.slice(G.tray, G.pos);
   rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), tc: G.tc0, bad: !!G.bad, aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
 }
 // Grade what is in view: every face-up card so far, and the tray as drawn. Asked for mid-hand, the hand waits.
+const seen = () => ({ d: G.dealer.filter((_, i) => !(G.hole && i === 1)), h: G.hands.map(h => [...h.c]) });
+const mid = () => G.phase === 'play' || G.phase === 'ins';
+// Every card since the last count check, hand by hand, with what each one did to the count.
+function replay(q) {
+  const from = q.from, rows = (G.past || []).slice(from?.n || 0); if (mid()) rows.push(seen());
+  const sum = cs => cs.reduce((a, c) => a + BJ.hilo(c), 0), net = r => sum(r.d) + sum(r.h.flat()), start = q.k.rc - rows.reduce((a, r) => a + net(r), 0), off = q.rc - q.k.rc;
+  const chip = c => { const v = BJ.hilo(c), s = c / 13 | 0; return `<span class="mc ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}"><b class="${s % 2 ? 'r' : ''}">${NM[c % 13]}${'\u2660\u2665\u2663\u2666'[s]}\ufe0e</b><i>${sg(v)}</i></span>`; };
+  const line = (n, cs) => `<div class="ln"><small>${n}</small><div>${cs.map(chip).join('')}</div></div>`, fit = rows.filter(r => net(r) === -off);
+  let run = start;
+  return `<div class="sheet"><div class="replay" role="dialog" aria-modal="true" aria-label="Cards since your last count check"><div class="scroll"><h2>You said ${sg(q.rc)}. It was ${sg(q.k.rc)}.</h2><p>You were ${Math.abs(off)} too ${off > 0 ? 'high' : 'low'}.${fit.length === 1 && rows.length > 1 ? ` Skipping hand ${rows.indexOf(fit[0]) + 1} would do exactly that, so look there first.` : ''}</p>
+  <div class="st"><span>${!from ? (start ? 'Before these hands' : 'New shoe') : from.mid ? 'Before the hand you were last checked on' : 'Last count check'}</span><b>${sg(start)}</b></div>
+  ${rows.map((r, i) => { const n = net(r); run += n; return `<section><div class="st"><span>Hand ${i + 1}: ${sg(n)}</span><span>count <b>${sg(run)}</b></span></div>${line('Dealer', r.d)}${r.h.map(h => line('You', h)).join('')}</section>`; }).join('')}</div><button class="pri" data-a="unreplay">Got it</button></div></div>`;
+}
 function ask(mine) { U.since = 0; U.quiz = { rc: 0, left: G.decks, tc: 0, mine, k: BJ.count(G) }; }
-function endQuiz() { const m = U.quiz.mine; U.quiz = null; if (!m) shuffleIfDue(); }
+function endQuiz() { const m = U.quiz.mine; U.quiz = null; U.replay = false; if (!m) shuffleIfDue(); }
 function deal() {
   if (U.bet < 5) return toast('Add chips to bet first.');
   const fresh = BJ.sweep(G, S.set); if (fresh) { U.since = 0; toast('New shoe. The count is back to 0.'); }
@@ -211,7 +225,7 @@ function quizBar(q) {
   if (!q.done) return `<div class="ask"><b>Count check</b>${stepper('rc', 'Running count', q.rc, sg)}${stepper('left', 'Decks left', q.left, frac)}${stepper('tc', 'True count', q.tc, sg)}<div class="acts"><button class="alt" data-a="qskip">Skip</button><button class="go" data-a="qgo">Check</button></div></div>`;
   const ln = (n, ok, near, you, is) => `<div class="step"><span>${n}</span><i>${ok ? `<span class="good">\u2713 ${is}</span>` : near ? `<span class="near">\u25b2 Close. You said ${you}, it's ${is}</span>` : `<span class="bad">\u2717 You said ${you}. It's ${is}</span>`}</i></div>`;
   const tc = sg(Math.round(k.rc / q.use * 10) / 10);
-  return `<div class="ask">${ln('Running count', q.ok.rc, q.near?.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.near?.left, q.left, q.use)}${ln('True count', q.ok.tc, q.near?.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><button class="go" data-a="qnext">${G.phase === 'play' || G.phase === 'ins' ? 'Back to the hand' : q.mine ? 'Done' : 'Place your bet'}</button></div>`;
+  return `<div class="ask">${ln('Running count', q.ok.rc, q.near?.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.near?.left, q.left, q.use)}${ln('True count', q.ok.tc, q.near?.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><div class="${q.ok.rc ? '' : 'acts'}">${q.ok.rc ? '' : '<button class="alt" data-a="replay">What did I miss?</button>'}<button class="go" style="width:100%" data-a="qnext">${G.phase === 'play' || G.phase === 'ins' ? 'Back to the hand' : q.mine ? 'Done' : 'Place your bet'}</button></div></div>`;
 }
 
 // ---------- drills ----------
@@ -264,6 +278,7 @@ function pickRounds() { // the rounds that match the filters, and their totals
   let run = 0; const whole = plain && U.scope === 'all', v = whole ? [...S.line] : [0, ...log.map(r => run += r[3])];
   return { all, v, step: whole ? S.step : 1, part: !whole && (S.total || 0) > (S.log || []).length };
 }
+const resetBox = (name, what, act) => `<section class="reset">${U.sure ? `<h2>Are you sure?</h2><p class="dim">${what} You can\u2019t undo this.</p><button class="go" data-a="nowipe">Keep them</button><button class="alt" data-a="${act}">${name}</button>` : `<button class="alt" data-a="sure">${name}</button>`}</section>`;
 function viewResults() {
   const { all, v, step, part } = pickRounds(), a = S.aud, dk = S.set.decks;
   const nat = 2 * (4 * dk * 16 * dk) / (52 * dk * (52 * dk - 1)), fair = [['Ten-value cards', a.t, a.c, 16 / 52], ['Aces', a.a, a.c, 4 / 52], ['Your blackjacks', a.bj, a.r, nat]];
@@ -277,7 +292,7 @@ function viewResults() {
   <div class="stats"><div><b>${usd(all.won)}</b><small>won</small></div><div><b>${usd(all.lost)}</b><small>lost</small></div></div></section>
   <section><h2>Is the deal fair?</h2><p class="dim">Each shoe is ${dk} full decks, shuffled once by your device\u2019s secure random generator and dealt in order to the cut card. Here is what you\u2019ve been dealt against what the math expects.</p>
   <table><thead><tr><th>Table play only</th><th>Dealt</th><th>Expected</th><th>Verdict</th></tr></thead><tbody>${fair.map(([n, x, of, p]) => { const sd = Math.sqrt(p * (1 - p) / of), z = Math.abs(x / of - p) / sd; return `<tr><td>${n}</td><td>${of ? (x / of * 100).toFixed(1) + '%' : '\u2013'}</td><td>${(p * 100).toFixed(1)}%</td><td>${of * p < 10 ? 'Too few yet' : z < 2 ? 'Normal' : z < 3 ? 'Unusual' : 'Very unusual'}</td></tr>`; }).join('')}</tbody></table></section>
-  <section class="reset">${U.sure ? `<h2>Are you sure?</h2><p class="dim">Your graph and totals start over at zero and your bankroll goes back to $5,000. You can\u2019t undo this.</p><button class="go" data-a="nowipe">Keep my history</button><button class="alt" data-a="fresh">Reset results, keep my mistakes list</button><button class="alt" data-a="wipe">Reset everything, mistakes too</button>` : '<button class="alt" data-a="sure">Reset statistics</button>'}</section>`;
+  ${resetBox('Reset results', 'Your graph and totals start over at zero and your bankroll goes back to $5,000. Your mistakes stay.', 'fresh')}`;
 }
 function viewRecord() {
   const top = `<div class="duo">${seg('rv', [['money', 'Results'], ['miss', 'Mistakes']], U.rv)}</div>`;
@@ -289,7 +304,7 @@ function viewRecord() {
   <p class="dim">${w.length ? 'Worst first. A hand drops off after 8 right answers in a row.' : life[0] ? 'Hands you miss show up here, worst first.' : 'Play or drill some hands. Each wrong first answer is saved with the hand, the dealer\u2019s card and what you chose.'}</p>
   ${w.length ? `<ul class="miss">${w.slice(0, U.more ? 99 : 6).map(c => `<li><b>${BJ.name(c.key)}</b><span class="pl">${ACT[c.want]}</span><p>You ${picks(c)}. Missed ${c.x} of ${c.n}. ${BJ.rule(c.key, S.set)}</p></li>`).join('')}</ul><div class="row" style="justify-content:flex-start"><button class="go" data-a="fix">Drill my mistakes</button>${w.length > 6 ? `<button class="alt" data-a="more">${U.more ? 'Show fewer' : `Show all ${w.length}`}</button>` : ''}</div>` : ''}</section>
   <section class="stats" aria-label="Accuracy"><div><b>${pct(life[0] - life[1], life[0])}</b><small>right first time, ${fmt(life[0])} decisions</small></div><div><b>${pct(k.rc, k.n)}</b><small>running count, ${k.n} checks${k.close ? `. Another ${pct(k.close, k.n)} close` : ''}</small></div><div><b>${pct(k.tray, k.n)}</b><small>decks left</small></div><div><b>${pct(k.tc, k.n)}</b><small>true count</small></div></section>
-  <section class="maps"><p class="dim">The full chart for your rules. Redder means more misses in your last 8 tries. Greyed letters haven\u2019t come up yet. H hit, S stand, P split, Dh double or hit, Ds double or stand${S.set.ls ? ', R surrender first' : ''}. Tap a square for details.</p>${map('h', 'Hard hands')}${map('s', 'Soft hands')}${map('p', 'Pairs')}</section></div>`;
+  <section class="maps"><p class="dim">The full chart for your rules. Redder means more misses in your last 8 tries. Greyed letters haven\u2019t come up yet. H hit, S stand, P split, Dh double or hit, Ds double or stand${S.set.ls ? ', R surrender first' : ''}. Tap a square for details.</p>${map('h', 'Hard hands')}${map('s', 'Soft hands')}${map('p', 'Pairs')}</section>${resetBox('Reset mistakes', 'Your mistakes list, chart colors and accuracy start over, including count checks and drills. Your results and bankroll stay.', 'freshm')}</div>`;
 }
 function cellInfo() { const c = S.cells[U.sel]; return `<p style="margin:12px 0 0" role="status"><b>${BJ.name(U.sel)}.</b> ${BJ.rule(U.sel, S.set)} ${c ? (c.x ? `Missed ${c.x} of ${c.n}: you ${picks(c)}.` : `Right all ${c.n} times.`) : 'Not seen yet.'}</p>`; }
 function line() {
@@ -366,14 +381,14 @@ const ON = {
   why: () => { const x = U.sheet; if (x.key[0] === 'i') { x.why = true; return; } U.sheet = null; showMe(x.key, x.want, 'play'); }, dwhy: () => showMe(D.fb.key, D.fb.act, 'drill'),
   ch: v => { U.ch = v; }, sq: v => { U.pick = v; if (U.why) U.why = null; }, unwhy: () => { U.tab = U.why.from; U.why = null; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
   step: (v, k) => { const o = U.tab === 'play' ? U.quiz : C, f = U.tab === 'play' ? k : 'v'; o[f] += +v; if (k === 'left') o[f] = Math.min(Math.max(o[f], 0), G.decks); },
-  qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: BJ.leftOk(q.left, k.exact) }; q.use = q.ok.tray ? q.left : k.left; q.ok.tc = BJ.tcOk(q.tc, k.rc, q.use, k.left, k.exact); q.near = { rc: BJ.near.rc(q.rc, k.rc, k.exact), left: BJ.near.left(q.left, k.exact, k.rc), tc: BJ.near.tc(q.tc, k.rc / q.use) }; q.done = true; rec({ t: 'chk', ...q.ok, close: !q.ok.rc && q.near.rc }); },
-  qskip: endQuiz, qnext: endQuiz, quiz: () => { if (!G.pos) toast('Deal a hand first, then I can quiz you.'); else ask(true); },
+  qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: BJ.leftOk(q.left, k.exact) }; q.use = q.ok.tray ? q.left : k.left; q.ok.tc = BJ.tcOk(q.tc, k.rc, q.use, k.left, k.exact); q.near = { rc: BJ.near.rc(q.rc, k.rc, k.exact), left: BJ.near.left(q.left, k.exact, k.rc), tc: BJ.near.tc(q.tc, k.rc / q.use) }; q.done = true; q.from = G.base || null; G.base = { n: (G.past ||= []).length, mid: mid() }; rec({ t: 'chk', ...q.ok, close: !q.ok.rc && q.near.rc }); },
+  replay: () => { U.replay = true; }, unreplay: () => { U.replay = false; }, qskip: endQuiz, qnext: endQuiz, quiz: () => { if (!G.pos) toast('Deal a hand first, then I can quiz you.'); else ask(true); },
   dr: v => { clearTimeout(C.t); if (C.st === 'run') C.st = 'idle'; U.dr = v; }, weak: v => { U.weak = v === '1'; nextHand(); }, allhands: () => { U.weak = false; nextHand(); }, dans: answerHand, dnext: nextHand,
   lines: () => { U.lines = !U.lines; }, tans: v => { T.got = +v; rec({ t: 'drill', k: 'tray', ok: BJ.leftOk(+v, T.decks - T.c / 52) }); }, tnext: () => { T = null; },
   cn: v => { C.n = +v; }, cms: v => { C.ms = +v; }, cby: v => { C.by = +v; }, cstop: () => { clearTimeout(C.t); C.st = 'idle'; },
   cgo: () => { C.cards = BJ.newShoe(1).slice(0, C.n); C.is = C.cards.reduce((a, c) => a + BJ.hilo(c), 0); C.i = 0; C.st = 'run'; C.t = setTimeout(tick, C.ms + 300); },
   cans: () => { C.st = 'res'; rec({ t: 'drill', k: 'cnt', ok: C.v === C.is }); },
-  cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, rv: v => { U.rv = v; U.sure = false; }, fresh: () => { U.sure = false; rec({ t: 'reset', only: 'money' }); toast('Results reset. Your mistakes list is still here.'); }, fp: v => { U.f.p = v; }, fc: v => { U.f.c = v; }, money: () => { ON.tab('record'); U.rv = 'money'; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
+  cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, rv: v => { U.rv = v; U.sure = false; }, fresh: () => { U.sure = false; rec({ t: 'reset', only: 'money' }); toast('Results reset. Your mistakes are still here.'); }, freshm: () => { U.sure = false; U.sel = null; D = null; rec({ t: 'reset', only: 'miss' }); toast('Mistakes reset. Your results are still here.'); }, fp: v => { U.f.p = v; }, fc: v => { U.f.c = v; }, money: () => { ON.tab('record'); U.rv = 'money'; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
   set: (v, k) => { rec({ t: 'set', k, v: JSON.parse(v) }); D = null; T = null; }, copy: () => { const t = BJ.pack(S), no = () => { U.code = t; draw(); $('#code').select(); toast('Select all of the text in the box and copy it.', 5000); };
     try { navigator.clipboard.writeText(t).then(() => toast('Copied. Paste it into the other Train 21.', 4000), no); } catch { no(); } },
   load: () => { const s = BJ.unpack($('#code').value); if (!s) { U.code = ''; return toast('That isn\u2019t a Train 21 record. Copy it again and paste all of it.', 5000); }
