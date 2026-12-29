@@ -6,7 +6,7 @@
 <script>window.T21_HOSTED = true; navigator.serviceWorker?.register('sw.js'); navigator.storage?.persist?.();</script>
 <meta name="claude:search" content="A blackjack trainer for learning basic strategy and Hi-Lo card counting. Play hands from a shuffled shoe with a to-scale discard tray, get warned on wrong plays, and see every mistake ranked and mapped on the strategy chart. Includes drills for hands, deck estimation and running count. Blue felt table with ivory cards.">
 <style>
-:root{--felt:#0d4a6b;--deep:#08334b;--rail:#062638;--card:#fbf7ee;--ink:#eef5f8;--dim:#a9c6d5;--line:#2c6685;--red:#d3222a;--dark:#14202a;--hot:#c4252c}
+:root{--felt:#0d4a6b;--deep:#08334b;--rail:#062638;--card:#fbf7ee;--ink:#eef5f8;--dim:#a9c6d5;--line:#2c6685;--red:#d3222a;--dark:#14202a;--hot:#c4252c;--ok:#1b8450}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--felt);color:var(--ink);color-scheme:dark;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -77,7 +77,7 @@ main{flex:1;overflow:auto;position:relative}
 .grid button{min-height:0;padding:0;border-radius:2px}.cH{background:#d6c57f}.cS{background:#dba9a6}.cD{background:#8fc3da}.cP{background:#a9d3b5}.cR{background:#c6afd9}.grid button,.key i{color:#14202a}
 .grid .far{opacity:.45}.grid .me{outline:4px solid #fff;outline-offset:-1px;z-index:1;font-weight:850;font-size:18px;animation:me .5s 5 both}@keyframes me{50%{outline-color:#0000;background:#fff}}
 .key{display:flex;flex-wrap:wrap;gap:4px 12px;padding:7px 12px;font-size:13px;color:var(--dim)}.key i{font-style:normal;font-weight:650;display:inline-block;min-width:26px;text-align:center;border-radius:2px;margin-right:5px}
-.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.kinds button{padding:0 4px}
+.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.chart>.kinds{flex:none;background:var(--rail);padding:6px 10px 9px}.kinds button{padding:0 4px}
 .betlist{flex:1;overflow:auto;padding:6px 12px;max-width:640px}.betlist div{display:grid;grid-template-columns:96px minmax(0,1fr) 62px;align-items:center;gap:10px;min-height:42px}.betlist i{height:22px;background:#8fc3da;border-radius:0 4px 4px 0}.betlist b{font-size:20px;text-align:right}.betlist p{color:var(--dim)}
 .bets td{vertical-align:top}
 /* pages */
@@ -87,7 +87,7 @@ main{flex:1;overflow:auto;position:relative}
 .miss b{font-size:18px}.miss p{grid-column:1/-1;margin:0;color:var(--dim);font-size:15px}.miss .pl{font-weight:700;font-size:18px}
 .maps{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .map{display:grid;grid-template-columns:58px repeat(10,minmax(0,1fr));gap:2px;font-size:14px;text-align:center;align-items:center}
-.map button{min-height:34px;padding:0;border-radius:3px;font-weight:600;background:var(--deep);font-size:14px}.map button.no{color:var(--dim);background:#0b405e}.map button[aria-pressed=true]{outline:3px solid #fff;z-index:1}
+.map button{min-height:34px;padding:0;border-radius:3px;font-weight:600;background:var(--deep);font-size:14px}.map button.no{color:var(--dim);background:#0b405e}.map button.x{position:relative}.map button.x::after{content:"\2715";position:absolute;right:3px;top:1px;font-size:9px;line-height:1.2}.map button[aria-pressed=true]{outline:3px solid #fff;z-index:1}
 .map span{font-weight:650;font-size:13px}.map .rn{text-align:left;font-size:13px;line-height:1.1}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:10px 0}.stats b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
 .wl{display:flex;gap:2px;height:14px;margin:12px 0 4px}.wl i{border-radius:3px}
@@ -714,7 +714,7 @@ function viewDrill() {
 function tick() { C.i += C.by; if (C.i >= C.n) { C.st = 'ask'; C.v = 0; } else C.t = setTimeout(tick, C.ms); if (U.tab === 'drill' && U.dr === 'count') draw(); }
 
 // ---------- record ----------
-const heat = c => { const m = BJ.misses(c); return m ? `background:color-mix(in srgb,var(--hot) ${Math.round(35 + 65 * Math.min(1, m / Math.min(c.re.length, 4)))}%,var(--deep))` : ''; };
+const heat = c => { const m = BJ.misses(c); return m ? `background:color-mix(in srgb,var(--hot) ${Math.round(35 + 65 * Math.min(1, m / Math.min(c.re.length, 4)))}%,var(--deep))` : `background:color-mix(in srgb,var(--ok) ${[0, 45, 65, 82, 100][Math.min(4, c.re.length)]}%,var(--deep))`; }; // red for misses, green for right every time, deeper with more tries
 const picks = c => Object.entries(c.picks).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${DID[p]}${n > 1 ? ` ${n} times` : ''}`).join(', ');
 // ---------- results ----------
 const SPAN = { today: 1, week: 7, month: 30 };
@@ -756,12 +756,12 @@ function viewRecord() {
   if (U.rv === 'money') { main.innerHTML = `<div class="page">${top}${viewResults()}</div>`; return line(); }
   const w = BJ.weak(S), days = Object.entries(S.days);
   const life = days.reduce((a, [, x]) => [a[0] + x.n, a[1] + x.x], [0, 0]), k = S.chk;
-  const map = (kd, title) => `<div><h2>${title}</h2><div class="map"><span class="rn">Dealer</span>${BJ.UPS.map(u => `<span>${u === 11 ? 'A' : u}</span>`).join('')}${BJ.ROWS[kd].map(r => `<span class="rn">${BJ.rowName(kd, r)}</span>` + BJ.UPS.map(u => { const key = `${kd}${r}-${u}`, c = S.cells[key], cd = BJ.code(kd, r, u, S.set); return `<button data-a="cell" data-v="${key}" aria-pressed="${U.sel === key}" class="${c ? '' : 'no'}" style="${c ? heat(c) : ''}" aria-label="${BJ.name(key)}: ${cd}${c ? `, missed ${c.x} of ${c.n}` : ''}">${cd}</button>`; }).join('')).join('')}</div>${U.sel && U.sel[0] === kd ? cellInfo() : ''}</div>`;
+  const map = (kd, title) => `<div><h2>${title}</h2><div class="map"><span class="rn">Dealer</span>${BJ.UPS.map(u => `<span>${u === 11 ? 'A' : u}</span>`).join('')}${BJ.ROWS[kd].map(r => `<span class="rn">${BJ.rowName(kd, r)}</span>` + BJ.UPS.map(u => { const key = `${kd}${r}-${u}`, c = S.cells[key], cd = BJ.code(kd, r, u, S.set); return `<button data-a="cell" data-v="${key}" aria-pressed="${U.sel === key}" class="${!c ? 'no' : BJ.misses(c) ? 'x' : ''}" style="${c ? heat(c) : ''}" aria-label="${BJ.name(key)}: ${cd}${c ? `, missed ${c.x} of ${c.n}` : ''}">${cd}</button>`; }).join('')).join('')}</div>${U.sel && U.sel[0] === kd ? cellInfo() : ''}</div>`;
   main.innerHTML = `<div class="page">${top}<section><h2>${w.length ? 'Memorize these' : life[0] ? 'Nothing to fix right now' : 'Your mistakes will collect here'}</h2>
   <p class="dim">${w.length ? 'Worst first. A hand drops off after 8 right answers in a row.' : life[0] ? 'Hands you miss show up here, worst first.' : 'Play or drill some hands. Each wrong first answer is saved with the hand, the dealer\u2019s card and what you chose.'}</p>
   ${w.length ? `<ul class="miss">${w.slice(0, U.more ? 99 : 6).map(c => `<li><b>${BJ.name(c.key)}</b><span class="pl">${ACT[c.want]}</span><p>You ${picks(c)}. Missed ${c.x} of ${c.n}. ${BJ.rule(c.key, S.set)}</p></li>`).join('')}</ul><div class="row" style="justify-content:flex-start"><button class="go" data-a="fix">Drill my mistakes</button>${w.length > 6 ? `<button class="alt" data-a="more">${U.more ? 'Show fewer' : `Show all ${w.length}`}</button>` : ''}</div>` : ''}</section>
   <section class="stats" aria-label="Accuracy"><div><b>${pct(life[0] - life[1], life[0])}</b><small>right first time, ${fmt(life[0])} decisions</small></div><div><b>${pct(k.rc, k.n)}</b><small>running count, ${k.n} checks${k.close ? `. Another ${pct(k.close, k.n)} close` : ''}</small></div><div><b>${pct(k.tray, k.n)}</b><small>decks left</small></div><div><b>${pct(k.tc, k.n)}</b><small>true count</small></div></section>
-  <section class="maps"><p class="dim">The full chart for your rules. Redder means more misses in your last 8 tries. Greyed letters haven\u2019t come up yet. H hit, S stand, P split, Dh double or hit, Ds double or stand${S.set.ls ? ', R surrender first' : ''}. Tap a square for details.</p>${map('h', 'Hard hands')}${map('s', 'Soft hands')}${map('p', 'Pairs')}</section>${resetBox('Reset mistakes', 'Your mistakes list, chart colors and accuracy start over, including count checks and drills. Your results and bankroll stay.', 'freshm')}</div>`;
+  <section class="maps"><p class="dim">The full chart for your rules. Green means you\u2019ve been getting it right, and it gets deeper up to 4 in a row. Red with a \u2715 means you\u2019ve missed it in your last 8 tries. Greyed letters haven\u2019t come up yet. H hit, S stand, P split, Dh double or hit, Ds double or stand${S.set.ls ? ', R surrender first' : ''}. Tap a square for details.</p>${map('h', 'Hard hands')}${map('s', 'Soft hands')}${map('p', 'Pairs')}</section>${resetBox('Reset mistakes', 'Your mistakes list, chart colors and accuracy start over, including count checks and drills. Your results and bankroll stay.', 'freshm')}</div>`;
 }
 function cellInfo() { const c = S.cells[U.sel]; return `<p style="margin:12px 0 0" role="status"><b>${BJ.name(U.sel)}.</b> ${BJ.rule(U.sel, S.set)} ${c ? (c.x ? `Missed ${c.x} of ${c.n}: you ${picks(c)}.` : `Right all ${c.n} times.`) : 'Not seen yet.'}</p>`; }
 function line() {
@@ -778,15 +778,16 @@ const MEAN = { H: 'Hit', S: 'Stand', P: 'Split', Dh: 'Double, or hit if you can\
 // Opened from a mistake (U.why), the square in question blinks and the way back is one tap.
 function viewChart() {
   if (U.ch === 'b') {
-    const l = BJ.ladder(S.set.unit); main.innerHTML = `<div class="chart"><div class="say"><b>What to bet at each true count</b><small>For a ${usd(l[0])} table. Change that under Rules.</small></div><div class="betlist">${[['+6 or more', 5], ['+5', 4], ['+4', 3], ['+3', 2], ['+2', 1], ['+1 or less', 0]].map(([t, i]) => `<div><span>${t}</span><i style="width:${l[i] / l[5] * 100}%"></i><b>${usd(l[i])}</b></div>`).join('')}<p>Round the true count down, so +2.7 is a +2. Below +2 the casino has the edge or it\u2019s about even, so bet the minimum. At really low counts, card counters bet the minimum or leave the table. Based on Blackjack Apprenticeship\u2019s 1 to 8 spread.</p></div><div class="bar"><div class="kinds">${seg('ch', Object.entries(KIND), 'b')}</div></div></div>`; return;
+    const l = BJ.ladder(S.set.unit); main.innerHTML = `<div class="chart"><div class="kinds">${seg('ch', Object.entries(KIND), 'b')}</div><div class="say"><b>What to bet at each true count</b><small>For a ${usd(l[0])} table. Change that under Rules.</small></div><div class="betlist">${[['+6 or more', 5], ['+5', 4], ['+4', 3], ['+3', 2], ['+2', 1], ['+1 or less', 0]].map(([t, i]) => `<div><span>${t}</span><i style="width:${l[i] / l[5] * 100}%"></i><b>${usd(l[i])}</b></div>`).join('')}<p>Round the true count down, so +2.7 is a +2. Below +2 the casino has the edge or it\u2019s about even, so bet the minimum. At really low counts, card counters bet the minimum or leave the table. Based on Blackjack Apprenticeship\u2019s 1 to 8 spread.</p></div></div>`; return;
   }
   const w = U.why, kd = U.ch || 'h', r = w?.from === 'play' ? G.r : S.set, at = w ? BJ.parse(w.key) : U.pick && BJ.parse(U.pick), on = at && at.k === kd ? at : null, seen = new Set();
   const cells = BJ.ROWS[kd].map(row => `<span class="${on?.row === row ? 'hit' : ''}">${kd === 'h' && row === 8 ? '5\u20138' : kd === 'h' && row === 18 ? '18+' : BJ.rowName(kd, row)}</span>` + BJ.UPS.map(u => { const c = BJ.code(kd, row, u, r), me = on?.row === row && on.up === u; seen.add(c);
     return `<button data-a="sq" data-v="${kd}${row}-${u}" class="c${c[0]} ${me ? 'me' : w && on && on.row !== row && on.up !== u ? 'far' : ''}" aria-label="${BJ.name(`${kd}${row}-${u}`)}: ${MEAN[c]}">${c}</button>`; }).join('')).join('');
   const key = w ? w.key : on && U.pick, head = key ? `<b>${BJ.name(key)}: ${w ? ACT[w.want].toLowerCase() : MEAN[BJ.code(kd, at.row, at.up, r)].toLowerCase()}</b><small>${BJ.rule(key, r)}${at.dev ? ' The chart shows the play to make without counting.' : ''}</small>` : '<b>What to do with your first two cards</b><small>Find your hand on the left and the dealer\u2019s card along the top. Tap a square for its rule.</small>';
-  main.innerHTML = `<div class="chart"><div class="say" role="status">${head}</div><div class="gridwrap"><div class="grid" style="--n:${BJ.ROWS[kd].length}"><span class="you">You</span>${BJ.UPS.map(u => `<span class="${on?.up === u ? 'hit' : ''}">${u === 11 ? 'A' : u}</span>`).join('')}${cells}</div></div>
+  main.innerHTML = `<div class="chart"><div class="kinds">${seg('ch', Object.entries(KIND), kd)}</div><div class="say" role="status">${head}</div><div class="gridwrap"><div class="grid" style="--n:${BJ.ROWS[kd].length}"><span class="you">You</span>${BJ.UPS.map(u => `<span class="${on?.up === u ? 'hit' : ''}">${u === 11 ? 'A' : u}</span>`).join('')}${cells}</div></div>
   <div class="key">${Object.keys(MEAN).filter(c => seen.has(c)).map(c => `<span><i class="c${c[0]}">${c}</i>${MEAN[c]}</span>`).join('')}</div>
-  <div class="bar"><div class="kinds">${seg('ch', Object.entries(KIND), kd)}</div>${w ? `<button class="go" data-a="unwhy">${w.from === 'play' ? 'Back to the hand' : 'Back to the drill'}</button>` : ''}</div></div>`;
+  ${w ? `<div class="bar"><button class="go" data-a="unwhy">${w.from === 'play' ? 'Back to the hand' : 'Back to the drill'}</button></div>` : ''}</div>`;
+  if (w) { const g = $('.gridwrap'), m = $('.grid .me'); if (m) g.scrollTop += m.getBoundingClientRect().top - g.getBoundingClientRect().top - (g.clientHeight - m.offsetHeight) / 2; } // on a short screen, bring the square into view
 }
 const showMe = (key, want, from) => { U.why = { key, want, from }; U.ch = BJ.parse(key).k; U.tab = 'chart'; };
 

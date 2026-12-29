@@ -4,7 +4,7 @@
 <title>Train 21</title>
 <meta name="claude:search" content="A blackjack trainer for learning basic strategy and Hi-Lo card counting. Play hands from a shuffled shoe with a to-scale discard tray, get warned on wrong plays, and see every mistake ranked and mapped on the strategy chart. Includes drills for hands, deck estimation and running count. Blue felt table with ivory cards.">
 <style>
-:root{--felt:#0d4a6b;--deep:#08334b;--rail:#062638;--card:#fbf7ee;--ink:#eef5f8;--dim:#a9c6d5;--line:#2c6685;--red:#d3222a;--dark:#14202a;--hot:#c4252c}
+:root{--felt:#0d4a6b;--deep:#08334b;--rail:#062638;--card:#fbf7ee;--ink:#eef5f8;--dim:#a9c6d5;--line:#2c6685;--red:#d3222a;--dark:#14202a;--hot:#c4252c;--ok:#1b8450}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--felt);color:var(--ink);color-scheme:dark;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -75,7 +75,7 @@ main{flex:1;overflow:auto;position:relative}
 .grid button{min-height:0;padding:0;border-radius:2px}.cH{background:#d6c57f}.cS{background:#dba9a6}.cD{background:#8fc3da}.cP{background:#a9d3b5}.cR{background:#c6afd9}.grid button,.key i{color:#14202a}
 .grid .far{opacity:.45}.grid .me{outline:4px solid #fff;outline-offset:-1px;z-index:1;font-weight:850;font-size:18px;animation:me .5s 5 both}@keyframes me{50%{outline-color:#0000;background:#fff}}
 .key{display:flex;flex-wrap:wrap;gap:4px 12px;padding:7px 12px;font-size:13px;color:var(--dim)}.key i{font-style:normal;font-weight:650;display:inline-block;min-width:26px;text-align:center;border-radius:2px;margin-right:5px}
-.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.kinds button{padding:0 4px}
+.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.chart>.kinds{flex:none;background:var(--rail);padding:6px 10px 9px}.kinds button{padding:0 4px}
 .betlist{flex:1;overflow:auto;padding:6px 12px;max-width:640px}.betlist div{display:grid;grid-template-columns:96px minmax(0,1fr) 62px;align-items:center;gap:10px;min-height:42px}.betlist i{height:22px;background:#8fc3da;border-radius:0 4px 4px 0}.betlist b{font-size:20px;text-align:right}.betlist p{color:var(--dim)}
 .bets td{vertical-align:top}
 /* pages */
@@ -85,7 +85,7 @@ main{flex:1;overflow:auto;position:relative}
 .miss b{font-size:18px}.miss p{grid-column:1/-1;margin:0;color:var(--dim);font-size:15px}.miss .pl{font-weight:700;font-size:18px}
 .maps{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .map{display:grid;grid-template-columns:58px repeat(10,minmax(0,1fr));gap:2px;font-size:14px;text-align:center;align-items:center}
-.map button{min-height:34px;padding:0;border-radius:3px;font-weight:600;background:var(--deep);font-size:14px}.map button.no{color:var(--dim);background:#0b405e}.map button[aria-pressed=true]{outline:3px solid #fff;z-index:1}
+.map button{min-height:34px;padding:0;border-radius:3px;font-weight:600;background:var(--deep);font-size:14px}.map button.no{color:var(--dim);background:#0b405e}.map button.x{position:relative}.map button.x::after{content:"\2715";position:absolute;right:3px;top:1px;font-size:9px;line-height:1.2}.map button[aria-pressed=true]{outline:3px solid #fff;z-index:1}
 .map span{font-weight:650;font-size:13px}.map .rn{text-align:left;font-size:13px;line-height:1.1}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px;margin:10px 0}.stats b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
 .wl{display:flex;gap:2px;height:14px;margin:12px 0 4px}.wl i{border-radius:3px}
