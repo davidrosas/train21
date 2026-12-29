@@ -44,7 +44,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 
 // ---------- screen state ----------
 let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', sel: null, dr: 'hands', ...LS.get('U') };
-if (U.quiz && U.quiz.left == null) U.quiz = null; // a check left open in an older version
+if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
 const snap = () => { LS.set('G', G); const { tab, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, bet, chips, show, since, judged, quiz, scope, dr }); };
@@ -143,7 +143,7 @@ function settle() {
   rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
 }
 // Grade what is in view: every face-up card so far, and the tray as drawn. Asked for mid-hand, the hand waits.
-function ask(mine) { U.since = 0; U.quiz = { rc: 0, left: G.decks, tc: 0, mine, k: { ...BJ.count(G), exact: G.decks - G.tray / 52 } }; }
+function ask(mine) { U.since = 0; U.quiz = { rc: 0, left: G.decks, tc: 0, mine, k: BJ.count(G) }; }
 function endQuiz() { const m = U.quiz.mine; U.quiz = null; if (!m) deal(true); }
 function deal(checked) {
   if (U.bet < 5) return toast('Add chips to bet first.');
@@ -155,14 +155,15 @@ function deal(checked) {
   if (S.bal < U.bet) { rec({ t: 'chips', v: 5000 }); toast('You were short, so I added 5,000 chips.'); }
   shown = new Set(); U.judged = false; BJ.deal(G, U.bet); if (G.phase === 'done') settle();
 }
-const STEPS = { rc: [5, 1], left: [1, .5], tc: [5, 1] };
+const STEPS = { rc: [5, 1], left: [1], tc: [5, 1] };
 const stepper = (k, label, v, f) => { const [b, s] = STEPS[k]; const bt = (d, t) => `<button data-a="step" data-k="${k}" data-v="${d}" aria-label="${label} ${t}">${t}</button>`;
-  const t = x => x === .5 ? '\u00bd' : x; return `<div class="step"><span>${label}</span><output>${f(v)}</output>${bt(-b, '\u2212' + t(b))}${bt(-s, '\u2212' + t(s))}${bt(s, '+' + t(s))}${bt(b, '+' + t(b))}</div>`; };
+  const t = x => x === .5 ? '\u00bd' : x; return `<div class="step ${s ? '' : 'two'}"><span>${label}</span><output>${f(v)}</output>${s ? [bt(-b, '\u2212' + t(b)), bt(-s, '\u2212' + t(s)), bt(s, '+' + t(s)), bt(b, '+' + t(b))].join('') : bt(-b, '\u2212' + b) + bt(b, '+' + b)}</div>`; };
 function quizBar(q) {
   const k = q.k;
   if (!q.done) return `<div class="ask"><b>Count check</b>${stepper('rc', 'Running count', q.rc, sg)}${stepper('left', 'Decks left', q.left, frac)}${stepper('tc', 'True count', q.tc, sg)}<div class="acts"><button class="alt" data-a="qskip">Skip</button><button class="go" data-a="qgo">Check</button></div></div>`;
   const ln = (n, ok, you, is) => `<div class="step"><span>${n}</span><i>${ok ? `<span class="good">\u2713 ${is}</span>` : `<span class="bad">\u2717 You said ${you}. It's ${is}</span>`}</i></div>`;
-  return `<div class="ask">${ln('Running count', q.ok.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, frac(q.left), frac(k.left))}${ln('True count', q.ok.tc, sg(q.tc), sg(Math.round(k.tc * 10) / 10))}<small>${sg(k.rc)} \u00f7 ${frac(k.left)} decks left = ${sg(Math.round(k.tc * 10) / 10)}</small><button class="go" data-a="qnext">${q.mine ? (G.phase === 'done' ? 'Done' : 'Back to the hand') : 'Deal'}</button></div>`;
+  const tc = sg(Math.round(k.rc / q.use * 10) / 10);
+  return `<div class="ask">${ln('Running count', q.ok.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.left, q.use)}${ln('True count', q.ok.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><button class="go" data-a="qnext">${q.mine ? (G.phase === 'done' ? 'Done' : 'Back to the hand') : 'Deal'}</button></div>`;
 }
 
 // ---------- drills ----------
@@ -186,9 +187,9 @@ function viewDrill() {
       side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
   } else if (U.dr === 'tray') {
     const N = S.set.decks; if (!T || T.decks !== N) T = { decks: N, c: 13 + BJ.rand(N * 52 - 38) };
-    const is = Math.min(Math.max(BJ.half(T.c), .5), N - .5), pr = S.drill;
-    mid = tray(T.c, N, T.got || U.lines ? 'num' : 'bare') + (T.got ? `<h2 role="status">${T.got === is ? 'Right' : `You said ${frac(T.got)}`}: ${frac(is)} ${is <= 1 ? 'deck' : 'decks'} out, ${frac(N - is)} left</h2>` : `<h2>How many decks are in the tray?</h2><small>${N}-deck shoe${pr.trayN ? `. ${pct(pr.trayOk, pr.trayN)} right so far` : ''}</small>`);
-    let b = ''; for (let d = .5; d < N; d += .5) b += `<button class="alt" style="padding:0" data-a="tans" data-v="${d}">${frac(d)}</button>`;
+    const exact = N - T.c / 52, ok = BJ.leftOk(T.got, exact), say = ok ? T.got : BJ.full(exact), pr = S.drill;
+    mid = tray(T.c, N, T.got || U.lines ? 'num' : 'bare') + (T.got ? `<h2 role="status">${ok ? 'Right:' : `You said ${T.got}. It's`} ${say} ${say === 1 ? 'deck' : 'decks'} left</h2><small>${exact.toFixed(1)} before rounding</small>` : `<h2>How many decks are left to deal?</h2><small>${N}-deck shoe, nearest full deck${pr.trayN ? `. ${pct(pr.trayOk, pr.trayN)} right so far` : ''}</small>`);
+    let b = ''; for (let d = 1; d <= N; d++) b += `<button class="alt" style="padding:0" data-a="tans" data-v="${d}">${d}</button>`;
     bar = T.got ? '<button class="go" data-a="tnext">Next tray</button>' : `<div class="pick">${b}</div><div class="row"><button class="alt" data-a="lines" aria-pressed="${!!U.lines}">Show half-deck lines</button></div>`;
   } else {
     if (C.st === 'run') { mid = `<div class="cards" style="gap:12px">${C.cards.slice(C.i, C.i + C.by).map(c => card(c).replace('class="card', 'style="margin:0" class="card')).join('')}</div>`; bar = '<button class="alt" data-a="cstop">Stop</button>'; }
@@ -271,10 +272,10 @@ const ON = {
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
   why: () => { U.sheet.why = true; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
   step: (v, k) => { const o = U.tab === 'play' ? U.quiz : C, f = U.tab === 'play' ? k : 'v'; o[f] += +v; if (k === 'left') o[f] = Math.min(Math.max(o[f], 0), G.decks); },
-  qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: Math.abs(q.left - k.exact) <= .3, tc: BJ.tcOk(q.tc, k.rc, k.left, k.exact) }; q.done = true; rec({ t: 'chk', ...q.ok }); },
+  qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: BJ.leftOk(q.left, k.exact) }; q.use = q.ok.tray ? q.left : k.left; q.ok.tc = BJ.tcOk(q.tc, k.rc, q.use, k.left, k.exact); q.done = true; rec({ t: 'chk', ...q.ok }); },
   qskip: endQuiz, qnext: endQuiz, quiz: () => { if (!G.pos) toast('Deal a hand first, then I can quiz you.'); else ask(true); },
   dr: v => { clearTimeout(C.t); if (C.st === 'run') C.st = 'idle'; U.dr = v; }, weak: v => { U.weak = v === '1'; nextHand(); }, allhands: () => { U.weak = false; nextHand(); }, dans: answerHand, dnext: nextHand,
-  lines: () => { U.lines = !U.lines; }, tans: v => { T.got = +v; rec({ t: 'drill', k: 'tray', ok: Math.abs(+v - T.c / 52) <= .3 || +v === Math.min(Math.max(BJ.half(T.c), .5), T.decks - .5) }); }, tnext: () => { T = null; },
+  lines: () => { U.lines = !U.lines; }, tans: v => { T.got = +v; rec({ t: 'drill', k: 'tray', ok: BJ.leftOk(+v, T.decks - T.c / 52) }); }, tnext: () => { T = null; },
   cn: v => { C.n = +v; }, cms: v => { C.ms = +v; }, cby: v => { C.by = +v; }, cstop: () => { clearTimeout(C.t); C.st = 'idle'; },
   cgo: () => { C.cards = BJ.newShoe(1).slice(0, C.n); C.is = C.cards.reduce((a, c) => a + BJ.hilo(c), 0); C.i = 0; C.st = 'run'; C.t = setTimeout(tick, C.ms + 300); },
   cans: () => { C.st = 'res'; rec({ t: 'drill', k: 'cnt', ok: C.v === C.is }); },

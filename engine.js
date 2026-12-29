@@ -161,16 +161,18 @@ const BJ = (() => {
       h.bj = bj; g.net += h.net;
     }
   }
+  // Decks left, to the nearest full deck. Near the middle, either neighbour is a fair read.
+  const full = exact => Math.max(1, Math.round(exact)), leftOk = (v, exact) => Math.abs(v - exact) <= .6;
   // Count of every card the player can see.
   function count(g) {
     let n = 0; for (let i = 0; i < g.pos; i++) n += hilo(g.shoe[i]);
     if (g.hole) n -= hilo(g.dealer[1]);
-    const left = g.decks - half(g.tray);
-    return { rc: n, tray: half(g.tray), left, tc: n / left };
+    const exact = g.decks - g.tray / 52, left = full(exact);
+    return { rc: n, tray: half(g.tray), left, exact, tc: n / left };
   }
-  // A true count passes if it is a fair rounding of either the half-deck or the exact division.
-  function tcOk(x, rc, left, exact) {
-    return [rc / left, rc / exact].some(t => x === Math.round(t) || x === Math.floor(t) || x === Math.trunc(t));
+  // A true count passes if it is a fair rounding of the running count over any of these decks left.
+  function tcOk(x, rc, ...lefts) {
+    return lefts.some(l => { const t = rc / l; return x === Math.round(t) || x === Math.floor(t) || x === Math.trunc(t); });
   }
 
   // ---------- record ----------
@@ -278,7 +280,7 @@ const BJ = (() => {
     'h13-2': 'Hit 13 against 2 below \u22121.', 'h13-3': 'Hit 13 against 3 below \u22122.', 'h12-4': 'Hit 12 against 4 at any negative count.',
     'h12-5': 'Hit 12 against 5 below \u22122.', 'h12-6': `Hit 12 against 6 below ${r.h17 ? '\u22123' : '\u22121'}.` });
 
-  return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, cutReached,
+  return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, full, leftOk, cutReached,
     SETTINGS, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
 })();
 if (typeof module !== 'undefined') module.exports = BJ;

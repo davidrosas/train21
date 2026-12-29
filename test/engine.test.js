@@ -112,3 +112,10 @@ test('a record survives copy and paste, and junk is refused', () => {
   const evil = B.blank(); evil.cells['<img>'] = { n: 1, x: 1, re: '0', want: 'H', picks: {} }; evil.cells['h16-10'] = { n: '<b>', x: 1, re: '0', want: 'H', picks: { '<i>': 1 } };
   const c = B.unpack(B.pack(evil)).cells; assert.deepEqual(c, { 'h16-10': { n: 0, x: 1, re: '0', want: 'H', picks: {} } });
 });
+
+test('decks left is judged to the nearest full deck', () => {
+  assert.deepEqual([5.7, 3.4, 1.2, .4].map(B.full), [6, 3, 1, 1]);
+  assert.ok(B.leftOk(3, 3.4) && B.leftOk(3, 3.5) && B.leftOk(4, 3.5) && !B.leftOk(4, 3.3) && !B.leftOk(2, 3));
+  const g = B.table({ ...B.SETTINGS }); g.pos = g.tray = 52 * 2 + 10; const k = B.count(g); assert.equal(k.left, 4); assert.equal(k.tc, k.rc / 4);
+  for (let c = 13; c < 288; c++) assert.ok(B.leftOk(B.full(6 - c / 52), 6 - c / 52));
+});
