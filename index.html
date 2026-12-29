@@ -88,7 +88,13 @@ textarea{width:100%;font:16px ui-monospace,monospace;color:var(--ink);background
 .drill .bar .row{justify-content:flex-end}.drill .bar>.go,.drill .bar>.alt{width:min(100%,220px);margin-left:auto}
 @media(max-width:520px){.go{font-size:15px}.mid{gap:4px;font-size:13px;line-height:1.15;padding:0 2px}.mid b{display:block;margin:0;font-size:18px}.res{font-size:18px;line-height:1;white-space:normal;text-align:center}.read{font-size:11px;margin:0 -4px}.mark b{font-size:12px;padding:0 3px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
 @media(max-width:380px){.mid{grid-template-columns:auto minmax(0,1fr) auto}.res{display:block;font-size:17px;max-width:5.2em;margin:auto}}
-@media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}}
+.flip{min-height:44px;padding:0;font-size:12px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none}
+.lefty .thumb{order:-1}.lefty .traybox{order:1}.lefty .table{grid-template-columns:auto minmax(0,1fr) clamp(56px,11vw,92px)}.lefty .table>.bar{order:2}.lefty .dhand{grid-template-columns:auto minmax(0,1fr)}
+.lefty .table:not(:has(.thumb)){grid-template-columns:minmax(0,1fr) clamp(56px,11vw,92px)}
+.lefty .sheet{place-items:end start}.lefty .sheet .row{align-items:flex-start}
+.lefty .ask,.lefty .pick{margin:0 auto 0 0}.lefty .step{grid-template-columns:repeat(4,44px) 44px minmax(0,1fr)}.lefty .step>span{order:3;text-align:right}.lefty .step>output{order:2}.lefty .step>i{text-align:left}.lefty .ask .acts .go{order:-1}.lefty .ask>b,.lefty .ask>small{text-align:right}
+.lefty .drill .bar .row{justify-content:flex-start}.lefty .drill .bar>.go,.lefty .drill .bar>.alt{margin:0 auto 0 0}
+@media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}.lefty .thumb{flex-direction:row-reverse}}
 </style></head><body>
 <header><nav aria-label="Sections"><button data-a="tab" data-v="play">Play</button><button data-a="tab" data-v="drill">Drill</button><button data-a="tab" data-v="record">Record</button><button data-a="tab" data-v="rules">Rules</button></nav><span id="bal"></span></header>
 <main id="main"></main><div id="toast" role="status" aria-live="polite"></div>

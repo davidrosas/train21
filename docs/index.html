@@ -90,7 +90,13 @@ textarea{width:100%;font:16px ui-monospace,monospace;color:var(--ink);background
 .drill .bar .row{justify-content:flex-end}.drill .bar>.go,.drill .bar>.alt{width:min(100%,220px);margin-left:auto}
 @media(max-width:520px){.go{font-size:15px}.mid{gap:4px;font-size:13px;line-height:1.15;padding:0 2px}.mid b{display:block;margin:0;font-size:18px}.res{font-size:18px;line-height:1;white-space:normal;text-align:center}.read{font-size:11px;margin:0 -4px}.mark b{font-size:12px;padding:0 3px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
 @media(max-width:380px){.mid{grid-template-columns:auto minmax(0,1fr) auto}.res{display:block;font-size:17px;max-width:5.2em;margin:auto}}
-@media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}}
+.flip{min-height:44px;padding:0;font-size:12px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none}
+.lefty .thumb{order:-1}.lefty .traybox{order:1}.lefty .table{grid-template-columns:auto minmax(0,1fr) clamp(56px,11vw,92px)}.lefty .table>.bar{order:2}.lefty .dhand{grid-template-columns:auto minmax(0,1fr)}
+.lefty .table:not(:has(.thumb)){grid-template-columns:minmax(0,1fr) clamp(56px,11vw,92px)}
+.lefty .sheet{place-items:end start}.lefty .sheet .row{align-items:flex-start}
+.lefty .ask,.lefty .pick{margin:0 auto 0 0}.lefty .step{grid-template-columns:repeat(4,44px) 44px minmax(0,1fr)}.lefty .step>span{order:3;text-align:right}.lefty .step>output{order:2}.lefty .step>i{text-align:left}.lefty .ask .acts .go{order:-1}.lefty .ask>b,.lefty .ask>small{text-align:right}
+.lefty .drill .bar .row{justify-content:flex-start}.lefty .drill .bar>.go,.lefty .drill .bar>.alt{margin:0 auto 0 0}
+@media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}.lefty .thumb{flex-direction:row-reverse}}
 </style></head><body>
 <header><nav aria-label="Sections"><button data-a="tab" data-v="play">Play</button><button data-a="tab" data-v="drill">Drill</button><button data-a="tab" data-v="record">Record</button><button data-a="tab" data-v="rules">Rules</button></nav><span id="bal"></span></header>
 <main id="main"></main><div id="toast" role="status" aria-live="polite"></div>
@@ -437,7 +443,7 @@ let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: 
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
-const snap = () => { LS.set('G', G); const { tab, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, bet, chips, show, since, judged, quiz, scope, dr }); };
+const snap = () => { LS.set('G', G); const { tab, left, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, bet, chips, show, since, judged, quiz, scope, dr }); };
 function toast(t, ms = 2600) { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', ms); }
 
 // ---------- cards ----------
@@ -510,7 +516,7 @@ function viewPlay() {
   else todo = `<div class="chips">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><div class="bet">Bet <b>${usd(U.bet)}</b></div><button class="go deal" data-a="deal">Deal</button>`;
   if (live) todo = `<small>Bet ${usd(G.hands.reduce((a, h) => a + h.bet, 0))}</small><button class="alt" data-a="hint">Hint</button>` + todo;
   const util = `<button class="alt" data-a="leave">Leave table</button><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show ? `RC ${sg(k.rc - unseen)}<br>TC ${sg(Math.round((k.rc - unseen) / k.left * 10) / 10)}` : 'Count'}</button>`;
-  main.innerHTML = `<div class="table"><aside class="traybox">${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
+  main.innerHTML = `<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
   <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div></div>
   <div class="mid"><span>Dealer<b>${late(dealT)}</b></span><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span><span>${lone || !G.hands.length ? `You<b>${late(youT)}</b>` : ''}</span></div>
   <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet();
@@ -667,9 +673,10 @@ function viewRules() {
 // ---------- wiring ----------
 let look = '', turned = -1e4;
 function draw() {
-  const now = [U.tab, G.phase, !!U.sheet, !!U.quiz, !!D?.fb].join(); if (now !== look) { look = now; turned = performance.now(); }
+  const now = [U.tab, U.left, G.phase, !!U.sheet, !!U.quiz, !!D?.fb].join(); if (now !== look) { look = now; turned = performance.now(); }
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   if (U.tab !== 'play') { clearTimeout(hurry.t); hurry = {}; }
+  document.body.classList.toggle('lefty', !!U.left);
   main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -679,6 +686,7 @@ function draw() {
   snap();
 }
 const ON = {
+  flip: () => { U.left = !U.left; },
   tab: v => { U.tab = v; U.sure = false; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
   act: choose, deal: () => deal(false), chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },

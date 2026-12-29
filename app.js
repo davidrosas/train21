@@ -48,7 +48,7 @@ let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: 
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
-const snap = () => { LS.set('G', G); const { tab, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, bet, chips, show, since, judged, quiz, scope, dr }); };
+const snap = () => { LS.set('G', G); const { tab, left, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, bet, chips, show, since, judged, quiz, scope, dr }); };
 function toast(t, ms = 2600) { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', ms); }
 
 // ---------- cards ----------
@@ -121,7 +121,7 @@ function viewPlay() {
   else todo = `<div class="chips">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><div class="bet">Bet <b>${usd(U.bet)}</b></div><button class="go deal" data-a="deal">Deal</button>`;
   if (live) todo = `<small>Bet ${usd(G.hands.reduce((a, h) => a + h.bet, 0))}</small><button class="alt" data-a="hint">Hint</button>` + todo;
   const util = `<button class="alt" data-a="leave">Leave table</button><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show ? `RC ${sg(k.rc - unseen)}<br>TC ${sg(Math.round((k.rc - unseen) / k.left * 10) / 10)}` : 'Count'}</button>`;
-  main.innerHTML = `<div class="table"><aside class="traybox">${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
+  main.innerHTML = `<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
   <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div></div>
   <div class="mid"><span>Dealer<b>${late(dealT)}</b></span><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span><span>${lone || !G.hands.length ? `You<b>${late(youT)}</b>` : ''}</span></div>
   <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet();
@@ -278,9 +278,10 @@ function viewRules() {
 // ---------- wiring ----------
 let look = '', turned = -1e4;
 function draw() {
-  const now = [U.tab, G.phase, !!U.sheet, !!U.quiz, !!D?.fb].join(); if (now !== look) { look = now; turned = performance.now(); }
+  const now = [U.tab, U.left, G.phase, !!U.sheet, !!U.quiz, !!D?.fb].join(); if (now !== look) { look = now; turned = performance.now(); }
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   if (U.tab !== 'play') { clearTimeout(hurry.t); hurry = {}; }
+  document.body.classList.toggle('lefty', !!U.left);
   main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -290,6 +291,7 @@ function draw() {
   snap();
 }
 const ON = {
+  flip: () => { U.left = !U.left; },
   tab: v => { U.tab = v; U.sure = false; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
   act: choose, deal: () => deal(false), chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
