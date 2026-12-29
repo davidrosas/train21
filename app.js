@@ -84,21 +84,36 @@ function viewPlay() {
   const tot = c => { const t = total(c); return (t.soft && t.t < 21 ? 'soft ' : '') + t.t; }, showT = set.totals || done;
   const hands = G.hands.map((h, j) => { const t = total(h.c).t;
     const lab = done && G.hands.length > 1 ? `${tot(h.c)}, ${h.net > 0 ? 'won' : h.net < 0 ? 'lost' : 'push'} ${h.net ? fmt(Math.abs(h.net)) : ''}` : showT ? tot(h.c) : t > 21 ? 'Bust' : '';
+    if (G.hands.length === 1) return `<div class="hand"><div class="cards ${h.c.length > 5 ? 'many' : ''}">${hv[j].join('')}</div></div>`;
     return `<div class="hand ${phase === 'play' && G.hands.length > 1 && j === G.cur ? 'on' : ''}"><div class="cards ${h.c.length > 5 ? 'many' : ''}">${hv[j].join('')}</div><span>${lab}${h.dbl ? (lab ? ', ' : '') + 'doubled' : ''}</span></div>`; }).join('');
   const h0 = G.hands[0], res = done && (() => { const dt = total(G.dealer).t, w = G.net > 0 ? `You win ${fmt(G.net)}` : G.net < 0 ? `You lose ${fmt(-G.net)}` : 'Push';
     const why = h0.bj ? 'Blackjack' : G.dealer.length === 2 && dt === 21 ? 'Dealer has blackjack' : h0.surr ? 'Surrendered' : G.hands.every(h => total(h.c).t > 21) ? 'Bust' : dt > 21 ? 'Dealer busts with ' + dt : 'Dealer has ' + dt;
     return `<div class="res" style="animation-delay:${delay}ms">${w}<small>${why}</small></div>`; })();
+  const lone = G.hands.length === 1 ? h0 : null, youT = lone ? (showT ? tot(lone.c) : '') + (lone.dbl ? ' <small>doubled</small>' : '') : '', dealT = done || (set.totals && G.dealer.length) ? tot(G.hole ? [G.dealer[0]] : G.dealer) : '';
   const felt = `<svg viewBox="0 0 320 58" role="img" aria-label="Table rules"><path id="ar" d="M10 14Q160 44 310 14" fill="none"/><path id="ar2" d="M30 36Q160 62 290 36" fill="none"/><text text-anchor="middle"><textPath href="#ar" startOffset="50%">Blackjack pays ${set.pay === 1.5 ? '3 to 2' : '6 to 5'}</textPath></text><text text-anchor="middle" style="font-size:12px"><textPath href="#ar2" startOffset="50%">Dealer ${set.h17 ? 'hits soft 17' : 'stands on all 17s'}</textPath></text></svg>`;
   const k = BJ.count(G), mode = q && set.tray === 'num' && !q.done ? 'lines' : set.tray;
   let bar;
   if (q) bar = quizBar(q);
   else if (phase === 'ins') bar = `<div class="acts"><button class="go" data-a="act" data-v="N">No insurance</button><button class="go" data-a="act" data-v="I">Insurance</button></div>`;
   else if (phase === 'play') { const l = BJ.legal(G); bar = `<div class="acts">${['H', 'S', 'D', 'P', ...(set.ls ? ['R'] : [])].map(a => `<button class="go" data-a="act" data-v="${a}" ${l[a] ? '' : 'disabled'}>${a === 'R' ? 'Give up' : ACT[a]}</button>`).join('')}</div>`; }
-  else bar = `<div class="row">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add ${v}">${v}</button>`).join('')}<div class="bet"><small>Bet</small><b>${U.bet}</b></div><button class="alt" data-a="clear">Clear</button></div><button class="go" data-a="deal">${S.bal < U.bet ? 'Add 5,000 chips and deal' : 'Deal'}</button>`;
-  const tools = q ? '' : `<div class="row"><button class="alt" data-a="count" aria-pressed="${U.show}">Count</button>${live ? '<button class="alt" data-a="hint">Hint</button>' : ''}<span class="count">${U.show ? `<span><b>${sg(k.rc)}</b> running</span><span><b>${frac(k.left)}</b> decks left</span><span><b>${sg(Math.round(k.tc * 10) / 10)}</b> true</span>` : live ? `Bet ${fmt(G.hands.reduce((a, h) => a + h.bet, 0))}` : ''}</span></div>`;
-  main.innerHTML = `<div class="table"><aside class="traybox">${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
-  <section class="felt"><div class="play"><div class="seat"><small>Dealer${done || (set.totals && G.dealer.length) ? ' ' + tot(G.hole ? [G.dealer[0]] : G.dealer) : ''}</small><div class="cards">${dv.join('')}</div></div>
-  <div class="arc">${res || felt}</div><div class="seat"><div class="hands n${G.hands.length}">${hands}</div><small>You</small></div></div><div class="bar">${bar}${tools}</div></section></div>` + sheet();
+  else bar = `<button class="go" data-a="deal">${S.bal < U.bet ? 'Add 5,000 chips and deal ' : 'Deal '}${U.bet}</button><div class="row">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add ${v} to bet">${v}</button>`).join('')}<button class="alt" data-a="clear">Clear</button></div>`;
+  if (live && !q) bar += `<div class="row"><button class="alt" data-a="hint">Hint</button><small>Bet ${fmt(G.hands.reduce((a, h) => a + h.bet, 0))}</small></div>`;
+  const peek = U.show && !q ? `<div class="count"><span><b>${sg(k.rc)}</b> running</span><span><b>${frac(k.left)}</b> decks left</span><span><b>${sg(Math.round(k.tc * 10) / 10)}</b> true</span></div>` : '';
+  main.innerHTML = `<div class="table"><aside class="traybox ${q ? 'q' : ''}">${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">Count</button></aside>
+  <section class="felt"><div class="play"><div class="seat"><div class="side">Dealer<b>${dealT}</b></div><div class="cards" id="dc">${dv.join('')}</div></div>
+  <div class="arc"><div>${res || (peek ? '' : felt)}${peek}</div></div><div class="seat">${G.hands.length > 1 ? '' : `<div class="side">You<b>${youT}</b></div>`}<div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${hands}</div></div></div><div class="bar">${bar}</div></section></div>` + sheet();
+}
+// Make the cards as large as the felt allows, whatever the screen, the number of hands or the bar below.
+function fit() {
+  const p = $('.play'); if (!p) return;
+  const W = p.clientWidth - 12, half = (p.clientHeight - 12 - p.querySelector('.arc').offsetHeight - 8) / 2;
+  const wide = n => 1 + (n > 5 ? .24 : .28) * (Math.max(n, 3) - 1), size = (n, w, h) => Math.max(38, Math.min(w / wide(n), h / 1.4, 240));
+  const d = $('#dc'), hs = [...$('#pc').querySelectorAll('.cards')], most = Math.max(0, ...hs.map(h => h.children.length)), n = hs.length;
+  let cw = size(Math.max(d.children.length, n < 2 ? most : 0), W - 94, half);
+  d.style.setProperty('--cw', cw + 'px');
+  if (n > 1) { let cols = n; cw = 0; for (const c of new Set([n, Math.ceil(n / 2)])) { const r = Math.ceil(n / c), x = size(most, (W - 8 * (c - 1)) / c - 10, (half - 4 * (r - 1)) / r - 24); if (x > cw) { cw = x; cols = c; } }
+    $('#pc').style.gridTemplateColumns = `repeat(${cols},auto)`; }
+  $('#pc').style.setProperty('--cw', cw + 'px');
 }
 function sheet() {
   const s = U.sheet; if (!s) return '';
@@ -123,15 +138,14 @@ function settle() {
   const cs = G.shoe.slice(G.tray, G.pos);
   rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
 }
+// Grade what is in view: every face-up card so far, and the tray as drawn. Asked for mid-hand, the hand waits.
+function ask(mine) { U.since = 0; U.quiz = { rc: 0, tray: 0, tc: 0, mine, k: { ...BJ.count(G), exact: G.decks - G.tray / 52 } }; }
+function endQuiz() { const m = U.quiz.mine; U.quiz = null; if (!m) deal(true); }
 function deal(checked) {
   if (U.bet < 5) return toast('Add chips to bet first.');
   if (!checked) {
-    const k0 = BJ.count(G), exact = G.decks - G.pos / 52, had = G.pos > 0;
-    // Ask before the sweep can reshuffle, with the finished round already in the tray.
-    if (had && S.set.every && U.since >= S.set.every && G.hands.length) {
-      G.tray = G.pos; G.hands = []; G.dealer = []; G.phase = 'bet'; const k = BJ.count(G);
-      U.since = 0; U.quiz = { rc: 0, tray: 0, tc: 0, k: { ...k, exact } }; shown = new Set(); return;
-    }
+    // Ask before the sweep, which may reshuffle. The finished round stays in view.
+    if (S.set.every && U.since >= S.set.every && G.hands.length) return ask(false);
   }
   const fresh = BJ.sweep(G, S.set); if (fresh) { U.since = 0; toast('New shoe. The count is back to 0.'); }
   if (S.bal < U.bet) rec({ t: 'chips', v: 5000 });
@@ -144,7 +158,7 @@ function quizBar(q) {
   const k = q.k;
   if (!q.done) return `<div class="ask"><b>Count check</b>${stepper('rc', 'Running count', q.rc, sg)}${stepper('tray', 'Decks in tray', q.tray, frac)}${stepper('tc', 'True count', q.tc, sg)}<div class="acts"><button class="alt" data-a="qskip">Skip</button><button class="go" data-a="qgo">Check</button></div></div>`;
   const ln = (n, ok, you, is) => `<div class="step"><span>${n}</span><i>${ok ? `<span class="good">\u2713 ${is}</span>` : `<span class="bad">\u2717 You said ${you}. It's ${is}</span>`}</i></div>`;
-  return `<div class="ask">${ln('Running count', q.ok.rc, sg(q.rc), sg(k.rc))}${ln('Decks in tray', q.ok.tray, frac(q.tray), frac(k.tray))}${ln('True count', q.ok.tc, sg(q.tc), sg(Math.round(k.tc * 10) / 10))}<small>${sg(k.rc)} \u00f7 ${frac(k.left)} decks left = ${sg(Math.round(k.tc * 10) / 10)}</small><button class="go" data-a="qnext">Deal</button></div>`;
+  return `<div class="ask">${ln('Running count', q.ok.rc, sg(q.rc), sg(k.rc))}${ln('Decks in tray', q.ok.tray, frac(q.tray), frac(k.tray))}${ln('True count', q.ok.tc, sg(q.tc), sg(Math.round(k.tc * 10) / 10))}<small>${sg(k.rc)} \u00f7 ${frac(k.left)} decks left = ${sg(Math.round(k.tc * 10) / 10)}</small><button class="go" data-a="qnext">${q.mine ? (G.phase === 'done' ? 'Done' : 'Back to the hand') : 'Deal'}</button></div>`;
 }
 
 // ---------- drills ----------
@@ -159,12 +173,12 @@ function answerHand(a) {
   if (ok) { D.run++; nextHand(); toast('Right: ' + ACT[a].toLowerCase(), 900); } else { D.run = 0; D.fb = { ...b, pick: a }; }
 }
 function viewDrill() {
-  let mid, bar;
+  let mid, bar, felt = '';
   if (U.dr === 'hands') {
     if (!D || (D.none && !U.weak)) nextHand();
     if (D.none) { mid = `<h2>Nothing left to fix</h2><p>Every hand you've missed has had 8 right answers in a row, or you haven't missed one yet.</p>`; bar = `<button class="go" data-a="allhands">Drill the whole chart</button>`; }
     else { const l = dLegal();
-      mid = `<div><small>Dealer shows</small><div class="cards" style="justify-content:center">${card(D.up)}</div></div><div><div class="cards" style="justify-content:center">${D.cards.map(c => card(c)).join('')}</div><small>You</small></div>` + (D.fb ? `<div role="status"><h2>${ACT[D.fb.act]}, not ${ACT[D.fb.pick].toLowerCase()}</h2><p>${BJ.rule(D.fb.key, S.set)}</p></div>` : `<small>${D.run} right in a row</small>`);
+      felt = `<div class="play"><div class="seat"><div class="side">Dealer</div><div class="cards" id="dc">${card(D.up)}</div></div><div class="arc">${D.fb ? `<div role="status"><h2>${ACT[D.fb.act]}, not ${ACT[D.fb.pick].toLowerCase()}</h2><p style="margin:0">${BJ.rule(D.fb.key, S.set)}</p></div>` : `<small>${D.run} right in a row</small>`}</div><div class="seat"><div class="side">You</div><div class="hands" id="pc"><div class="cards">${D.cards.map(c => card(c)).join('')}</div></div></div></div>`;
       bar = D.fb ? '<button class="go" data-a="dnext">Next hand</button>' : `<div class="acts">${['H', 'S', 'D', 'P', ...(S.set.ls ? ['R'] : [])].map(a => `<button class="go" data-a="dans" data-v="${a}" ${l[a] ? '' : 'disabled'}>${a === 'R' ? 'Give up' : ACT[a]}</button>`).join('')}</div>`; }
     bar += `<div class="row">${seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0')}</div>`;
   } else if (U.dr === 'tray') {
@@ -180,7 +194,7 @@ function viewDrill() {
       if (pr.cntN) mid += `<small>${pct(pr.cntOk, pr.cntN)} right over ${pr.cntN} ${pr.cntN === 1 ? 'run' : 'runs'}</small>`;
       bar = `<div class="row">${seg('cn', [['10', '10 cards'], ['20', '20'], ['40', '40']], '' + C.n)}</div><div class="row">${seg('cms', [['1100', 'Slow'], ['700', 'Medium'], ['400', 'Fast']], '' + C.ms)}${seg('cby', [['1', 'Singles'], ['2', 'Pairs']], '' + C.by)}</div><button class="go" data-a="cgo">Start</button>`; }
   }
-  main.innerHTML = `<div class="drill"><div class="dtop">${seg('dr', [['hands', 'Hands'], ['tray', 'Discard tray'], ['count', 'Count']], U.dr)}</div><div class="dmid">${mid}</div><div class="bar">${bar}</div></div>`;
+  main.innerHTML = `<div class="drill"><div class="dtop">${seg('dr', [['hands', 'Hands'], ['tray', 'Discard tray'], ['count', 'Count']], U.dr)}</div>${felt || `<div class="dmid">${mid}</div>`}<div class="bar">${bar}</div></div>`;
 }
 function tick() { C.i += C.by; if (C.i >= C.n) { C.st = 'ask'; C.v = 0; } else C.t = setTimeout(tick, C.ms); if (U.tab === 'drill' && U.dr === 'count') draw(); }
 
@@ -221,7 +235,7 @@ function viewRules() {
   main.innerHTML = `<div class="page"><section><h2>Training</h2>
   ${opt('warn', 'When you pick the wrong play', 'Either way it goes on your record.', [['before', 'Stop me first'], ['after', 'Play it, then tell me']])}
   ${opt('tray', 'Discard tray', 'Start with numbers, then take them away as your eye improves.', [['num', 'Numbers'], ['lines', 'Lines only'], ['bare', 'Bare']])}
-  ${opt('every', 'Ask me the count', '', [[0, 'Never'], [2, 'Every 2 rounds'], [4, 'Every 4'], [8, 'Every 8']])}
+  ${opt('every', 'Ask me the count', 'You can also press Quiz me at any point.', [[0, 'Never'], [2, 'Every 2 rounds'], [4, 'Every 4'], [8, 'Every 8']])}
   ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10. Learn the chart first.', [[false, 'Off'], [true, 'On']])}
   ${opt('totals', 'Show hand totals', '', yn)}</section>
   <section><h2>Table</h2><p class="dim">These defaults match the chart in your current app. Changes start with the next deal, and the chart follows them.</p>
@@ -229,13 +243,13 @@ function viewRules() {
   ${opt('h17', 'Dealer on soft 17', '', [[false, 'Stands'], [true, 'Hits']])}${opt('das', 'Double after a split', '', yn)}${opt('ls', 'Late surrender', '', yn)}${opt('pay', 'Blackjack pays', '', [[1.5, '3 to 2'], [1.2, '6 to 5']])}</section>
   <section><h2>Your record</h2><p>${{ ok: 'Saved to your Claude account, so it follows you between devices.', wait: 'Connecting to your saved record\u2026', local: 'Saved in this browser only. Sign in to Claude to carry it between devices.', err: 'Not reaching your Claude account right now. Progress is kept in this browser and will be sent later.' }[cloud]}</p>
   <div class="row" style="justify-content:flex-start">${U.sure ? '<button class="go" data-a="wipe">Erase everything</button><button class="alt" data-a="nowipe">Keep it</button>' : '<button class="alt" data-a="sure">Erase my record</button>'}<claude-share></claude-share></div></section>
-  <section><h2>Keyboard</h2><p>H hit, S stand, D double, P split, R surrender, C count, space or Enter to deal.</p></section></div>`;
+  <section><h2>Keyboard</h2><p>H hit, S stand, D double, P split, R surrender, C count, Q quiz me, space or Enter to deal.</p></section></div>`;
 }
 
 // ---------- wiring ----------
 function draw() {
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
-  main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab]();
+  main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('#bal').textContent = fmt(S.bal);
@@ -250,7 +264,7 @@ const ON = {
   why: () => { U.sheet.why = true; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
   step: (v, k) => { const o = U.tab === 'play' ? U.quiz : C, f = U.tab === 'play' ? k : 'v'; o[f] += +v; if (k === 'tray') o[f] = Math.min(Math.max(o[f], 0), G.decks); },
   qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: Math.abs(q.tray - (G.decks - k.exact)) <= .3, tc: BJ.tcOk(q.tc, k.rc, k.left, k.exact) }; q.done = true; rec({ t: 'chk', ...q.ok }); },
-  qskip: () => { U.quiz = null; deal(true); }, qnext: () => { U.quiz = null; deal(true); },
+  qskip: endQuiz, qnext: endQuiz, quiz: () => { if (!G.pos) toast('Deal a hand first, then I can quiz you.'); else ask(true); },
   dr: v => { clearTimeout(C.t); if (C.st === 'run') C.st = 'idle'; U.dr = v; }, weak: v => { U.weak = v === '1'; nextHand(); }, allhands: () => { U.weak = false; nextHand(); }, dans: answerHand, dnext: nextHand,
   lines: () => { U.lines = !U.lines; }, tans: v => { T.got = +v; rec({ t: 'drill', k: 'tray', ok: Math.abs(+v - T.c / 52) <= .3 || +v === Math.min(Math.max(BJ.half(T.c), .5), T.decks - .5) }); }, tnext: () => { T = null; },
   cn: v => { C.n = +v; }, cms: v => { C.ms = +v; }, cby: v => { C.by = +v; }, cstop: () => { clearTimeout(C.t); C.st = 'idle'; },
@@ -264,13 +278,15 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const k = e.key.toUpperCase();
   if (U.tab === 'play') {
     if (U.sheet) { if (e.key === 'Escape') { ON.back(); draw(); } return; }
+    if (U.quiz) return;
+    if (k === 'Q') { ON.quiz(); draw(); return; }
     if ('HSDPR'.includes(k) && G.phase === 'play') { choose(k); draw(); } else if (k === 'C') { ON.count(); draw(); }
     else if ((e.key === ' ' || e.key === 'Enter') && (document.activeElement === document.body || document.activeElement.dataset.a === 'act') && !U.quiz && (G.phase === 'bet' || G.phase === 'done')) { e.preventDefault(); deal(false); draw(); }
   } else if (U.tab === 'drill' && U.dr === 'hands') {
     if ('HSDPR'.includes(k) && !D?.fb) { answerHand(k); draw(); } else if ((e.key === ' ' || e.key === 'Enter') && D?.fb && document.activeElement.dataset.a !== 'dnext') { e.preventDefault(); nextHand(); draw(); }
   }
 });
-addEventListener('resize', line);
+const sized = new ResizeObserver(() => { fit(); line(); }); sized.observe(main);
 function start(d) { if (d?.G && !LS.get('G')) { G = d.G; Object.assign(U, d.U); } G.hands.forEach((h, j) => h.c.forEach((c, i) => shown.add(`${c}-${j}-${i}`))); G.dealer.forEach((_, i) => shown.add(`d${i}${i === 1 ? G.hole : ''}`)); draw(); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ G, U }));
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
