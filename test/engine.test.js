@@ -128,3 +128,9 @@ test('insurance is offered only with count-based plays on', () => {
   const s = B.blank(); for (const key of ['i0-11', 'h16-10']) B.apply(s, { t: 'dec', d: '2026-01-02', key, pick: 'I', want: 'N' });
   assert.deepEqual(B.weak(s).map(x => x.key), ['h16-10']); s.set.dev = true; assert.equal(B.weak(s).length, 2);
 });
+
+test('a near miss on the count is one that barely moves the true count', () => {
+  const n = B.near; assert.ok(n.rc(1, 0, 5.6) && n.rc(-2, 0, 5) && n.rc(5, 4, 1.5)); assert.ok(!n.rc(3, 0, 5) && !n.rc(2, 0, 2) && !n.rc(1, 0, 1));
+  assert.ok(n.left(5, 5.7, 0) && !n.left(4, 5.7, 0) && !n.left(1, 2, 6) && !n.left(0, 1, 0));
+  const s = B.blank(); delete s.chk.close; B.apply(s, { t: 'chk', rc: false, tray: true, tc: true, close: true }); assert.deepEqual(s.chk, { n: 1, rc: 0, tray: 1, tc: 1, close: 1 });
+});

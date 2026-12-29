@@ -164,6 +164,10 @@ const BJ = (() => {
   }
   // Decks left, to the nearest full deck. Near the middle, either neighbour is a fair read.
   const full = exact => Math.max(1, Math.round(exact)), leftOk = (v, exact) => Math.abs(v - exact) <= .6;
+  // A miss is close when it moves the true count by less than 1: the same slip matters more late in the shoe.
+  const near = { rc: (you, is, left) => Math.abs(you - is) <= 2 && Math.abs(you - is) / left < 1,
+    left: (you, exact, rc) => you > 0 && Math.abs(you - exact) <= 1.1 && Math.abs(rc / you - rc / exact) < 1,
+    tc: (you, is) => Math.abs(you - is) <= 1.5 };
   // Count of every card the player can see.
   function count(g) {
     let n = 0; for (let i = 0; i < g.pos; i++) n += hilo(g.shoe[i]);
@@ -177,9 +181,9 @@ const BJ = (() => {
   }
 
   // ---------- record ----------
-  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, totals: false };
+  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, totals: false, grab: 0 };
   const blank = set => ({ v: 1, rev: 0, seen: {}, set: { ...SETTINGS, ...set }, bal: 5000, cells: {}, days: {},
-    line: [0], step: 1, chk: { n: 0, rc: 0, tray: 0, tc: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
+    line: [0], step: 1, chk: { n: 0, rc: 0, tray: 0, tc: 0, close: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
   // Every change is an event, so progress made offline can be replayed on top of the saved copy.
   function apply(s, e) {
     const day = () => s.days[e.d] ||= { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: 0, x: 0 };
@@ -196,7 +200,7 @@ const BJ = (() => {
       s.run = (s.run || 0) + e.net;
       if (s.line.length > 240) { s.line = s.line.filter((_, i) => i % 2 === 0); s.step *= 2; }
       const a = s.aud; a.r++; a.c += e.aud[0]; a.t += e.aud[1]; a.a += e.aud[2]; a.bj += e.aud[3];
-    } else if (e.t === 'chk') { s.chk.n++; for (const k of ['rc', 'tray', 'tc']) if (e[k]) s.chk[k]++; }
+    } else if (e.t === 'chk') { s.chk.n++; for (const k of ['rc', 'tray', 'tc']) if (e[k]) s.chk[k]++; if (e.close) s.chk.close = (s.chk.close || 0) + 1; }
     else if (e.t === 'drill') { s.drill[e.k + 'N']++; if (e.ok) s.drill[e.k + 'Ok']++; }
     else if (e.t === 'set') s.set[e.k] = e.v;
     else if (e.t === 'chips') s.bal += e.v;
@@ -281,7 +285,7 @@ const BJ = (() => {
     'h13-2': 'Hit 13 against 2 below \u22121.', 'h13-3': 'Hit 13 against 3 below \u22122.', 'h12-4': 'Hit 12 against 4 at any negative count.',
     'h12-5': 'Hit 12 against 5 below \u22122.', 'h12-6': `Hit 12 against 6 below ${r.h17 ? '\u22123' : '\u22121'}.` });
 
-  return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, full, leftOk, cutReached,
+  return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, full, leftOk, near, cutReached,
     SETTINGS, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
 })();
 if (typeof module !== 'undefined') module.exports = BJ;
