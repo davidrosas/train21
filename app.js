@@ -83,16 +83,20 @@ const acts = (a, ok) => [...(S.set.ls ? ['R'] : []), 'P', 'H', 'S', 'D'].map(v =
 // Milliseconds between cards: the opening deal, then each card on the dealer's turn.
 const PACE = { slow: [600, 1300], normal: [380, 850], fast: [150, 300] };
 let hurry = {}, grab = {}, due = {}, rest = 0, landed = 0;
-function pickUp() { grab = {}; if (G.phase !== 'done' || U.quiz) return; G.tray = G.pos; draw(); }
+// End of a round, in order: cards go to the tray, a count check if one is due, a shuffle if the cut card is out, then betting.
+const cleared = () => G.phase === 'done' && G.tray === G.pos;
+function clearTable() { if (G.phase !== 'done' || U.quiz || cleared()) return; G.tray = G.pos; if (S.set.every && U.since >= S.set.every) ask(false); else shuffleIfDue(); }
+function shuffleIfDue() { if (BJ.cutReached(G)) { BJ.sweep(G, S.set); U.since = 0; toast('New shoe. The count is back to 0.'); } }
+function pickUp() { grab = {}; clearTable(); draw(); }
 function viewPlay() {
   const phase = G.phase, q = U.quiz, done = phase === 'done', live = phase === 'play' || phase === 'ins', set = S.set;
   // Each new card gets a landing time, kept across redraws, so nothing jumps ahead of the dealer.
-  const now = performance.now(), [gap, turn] = PACE[set.pace] || PACE.normal; if (!shown.size) due = {};
+  const now = performance.now(), [gap, turn] = window.T21_PACE || PACE[set.pace] || PACE.normal; if (!shown.size) due = {};
   let next = Math.max(now, ...Object.values(due).map(t => t + gap)), unseen = 0, soon = Infinity; const ids = [];
   const one = (c, id, dealer) => { ids.push(id); if (!shown.has(id)) { if (dealer) next += turn - gap; due[id] = next; next += gap; }
     const wait = due[id] - now; if (wait > 0 && c !== null) unseen += BJ.hilo(c);
     if (dealer && id[1] > 1 && wait > 10) { soon = Math.min(soon, wait); return ''; } // not on the table yet, and the row must not hint at it
-    const h = card(c, wait > -200 ? Math.round(wait) : null); return id === 'd1false' && due.d1true ? h.replace(' in"', ' turn"').replace('style="', `style="--d:${Math.round(wait)}ms;`) : h; }; // the hole card turns over in place
+    const h = card(c, wait > -200 ? Math.round(wait) : null); return id === 'd1false' && due.d1true <= now ? h.replace(' in"', ' turn"').replace('style="', `style="--d:${Math.round(wait)}ms;`) : h; }; // the hole card turns over in place
   const hv = G.hands.map(() => []); let dv = [];
   const first = G.hands.length === 1 && !shown.size; // opening deal goes round the table
   const dc = i => dv[i] = one(G.hole && i === 1 ? null : G.dealer[i], `d${i}${i === 1 ? G.hole : ''}`, done && i > 0), pc = (h, i) => hv[h][i] = one(G.hands[h].c[i], `${G.hands[h].c[i]}-${h}-${i}`);
@@ -109,7 +113,7 @@ function viewPlay() {
   // A reminder when a decision drags on. The clock starts once the cards are down, and stops for a pop-up or count check.
   const turnKey = live && !q && !U.sheet ? [G.pos, G.cur, phase].join() : '', nag = set.nag ?? BJ.SETTINGS.nag;
   if (hurry.key !== turnKey) { clearTimeout(hurry.t); hurry = { key: turnKey }; if (turnKey && nag) hurry.t = setTimeout(() => { hurry.on = true; if (U.tab === 'play') draw(); }, rest + nag * 1000); }
-  const gone = done && G.tray === G.pos;
+  const gone = cleared();
   if (grab.pos !== G.pos || !done || gone) { clearTimeout(grab.t); grab = {}; }
   if (done && !gone && !q && set.grab && !grab.t) grab = { pos: G.pos, t: setTimeout(pickUp, rest + set.grab * 1000) };
   const res = done && `<span class="res${rest ? ' late' : ''}" style="animation-delay:${Math.round(rest)}ms">${G.net > 0 ? `You win ${usd(G.net)}` : G.net < 0 ? `You lose ${usd(-G.net)}` : 'Push'}</span>`;
@@ -118,12 +122,13 @@ function viewPlay() {
   let todo;
   if (phase === 'ins') todo = '<button class="go" data-a="act" data-v="I">Insurance</button><button class="go" data-a="act" data-v="N">No insurance</button>';
   else if (phase === 'play') todo = acts('act', BJ.legal(G));
+  else if (done && !cleared()) todo = rest ? '' : '<button class="go deal" data-a="sweep">Clear cards</button>'; // nothing to press while the dealer is still drawing
   else todo = `<div class="chips">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><div class="bet">Bet <b>${usd(U.bet)}</b></div><button class="go deal" data-a="deal">Deal</button>`;
   if (live) todo = `<small>Bet ${usd(G.hands.reduce((a, h) => a + h.bet, 0))}</small><button class="alt" data-a="hint">Hint</button>` + todo;
   const util = `<button class="alt" data-a="leave">Leave table</button><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show ? `RC ${sg(k.rc - unseen)}<br>TC ${sg(Math.round((k.rc - unseen) / k.left * 10) / 10)}` : 'Count'}</button>`;
   main.innerHTML = `<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
   <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div></div>
-  <div class="mid"><span>Dealer<b>${late(dealT)}</b></span><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span><span>${lone || !G.hands.length ? `You<b>${late(youT)}</b>` : ''}</span></div>
+  <div class="mid"><span>Dealer<b>${gone ? '' : late(dealT)}</b></span><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span><span>${lone || !G.hands.length ? `You<b>${gone ? '' : late(youT)}</b>` : ''}</span></div>
   <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet();
 }
 // Card size depends only on the space and the number of hands, never on how many cards are out,
@@ -163,13 +168,9 @@ function settle() {
 }
 // Grade what is in view: every face-up card so far, and the tray as drawn. Asked for mid-hand, the hand waits.
 function ask(mine) { U.since = 0; U.quiz = { rc: 0, left: G.decks, tc: 0, mine, k: BJ.count(G) }; }
-function endQuiz() { const m = U.quiz.mine; U.quiz = null; if (!m) deal(true); }
-function deal(checked) {
+function endQuiz() { const m = U.quiz.mine; U.quiz = null; if (!m) shuffleIfDue(); }
+function deal() {
   if (U.bet < 5) return toast('Add chips to bet first.');
-  if (!checked) {
-    // Ask before the sweep, which may reshuffle. The finished round stays in view.
-    if (S.set.every && U.since >= S.set.every && G.hands.length) return ask(false);
-  }
   const fresh = BJ.sweep(G, S.set); if (fresh) { U.since = 0; toast('New shoe. The count is back to 0.'); }
   if (S.bal < U.bet) { rec({ t: 'chips', v: 5000 }); toast('You were short, so I added $5,000.'); }
   shown = new Set(); U.judged = false; BJ.deal(G, U.bet); if (G.phase === 'done') settle();
@@ -182,7 +183,7 @@ function quizBar(q) {
   if (!q.done) return `<div class="ask"><b>Count check</b>${stepper('rc', 'Running count', q.rc, sg)}${stepper('left', 'Decks left', q.left, frac)}${stepper('tc', 'True count', q.tc, sg)}<div class="acts"><button class="alt" data-a="qskip">Skip</button><button class="go" data-a="qgo">Check</button></div></div>`;
   const ln = (n, ok, near, you, is) => `<div class="step"><span>${n}</span><i>${ok ? `<span class="good">\u2713 ${is}</span>` : near ? `<span class="near">\u25b2 Close. You said ${you}, it's ${is}</span>` : `<span class="bad">\u2717 You said ${you}. It's ${is}</span>`}</i></div>`;
   const tc = sg(Math.round(k.rc / q.use * 10) / 10);
-  return `<div class="ask">${ln('Running count', q.ok.rc, q.near?.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.near?.left, q.left, q.use)}${ln('True count', q.ok.tc, q.near?.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><button class="go" data-a="qnext">${q.mine ? (G.phase === 'done' ? 'Done' : 'Back to the hand') : 'Deal'}</button></div>`;
+  return `<div class="ask">${ln('Running count', q.ok.rc, q.near?.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.near?.left, q.left, q.use)}${ln('True count', q.ok.tc, q.near?.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><button class="go" data-a="qnext">${G.phase === 'play' || G.phase === 'ins' ? 'Back to the hand' : q.mine ? 'Done' : 'Place your bet'}</button></div>`;
 }
 
 // ---------- drills ----------
@@ -260,7 +261,7 @@ function viewRules() {
   ${opt('tray', 'Discard tray', 'Start with numbers, then take them away as your eye improves.', [['num', 'Numbers'], ['lines', 'Lines only'], ['bare', 'Bare']])}
   ${opt('nag', 'Nudge me when I\u2019m slow', 'Flashes a reminder if you haven\u2019t picked a play. It doesn\u2019t play for you or go on your record.', [[0, 'Off'], [10, 'After 10 seconds'], [5, 'After 5 seconds']])}
   ${opt('pace', 'Dealing speed', '', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
-  ${opt('grab', 'Dealer picks up the cards', 'Counts from when the hand ends, so you have to finish your count before they go. You can still press Deal sooner.', [[0, 'Off'], [6, 'After 6 seconds'], [3, 'After 3 seconds']])}
+  ${opt('grab', 'Dealer picks up the cards', 'Counts from the dealer\u2019s last card. You bet once the cards are gone, and you can always clear them sooner.', [[0, 'When I tap'], [6, 'After 6 seconds'], [3, 'After 3 seconds']])}
   ${opt('every', 'Ask me the count', 'You can also press Quiz me at any point.', [[0, 'Never'], [2, 'Every 2 rounds'], [4, 'Every 4'], [8, 'Every 8']])}
   ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10, and offers insurance, which is right only at +3 or higher. Learn the chart first.', [[false, 'Off'], [true, 'On']])}
   ${opt('totals', 'Show hand totals', '', yn)}</section>
@@ -278,13 +279,13 @@ function viewRules() {
 // ---------- wiring ----------
 let look = '', turned = -1e4;
 function draw() {
-  const now = [U.tab, U.left, G.phase, !!U.sheet, !!U.quiz, !!D?.fb].join(); if (now !== look) { look = now; turned = performance.now(); }
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   if (U.tab !== 'play') { clearTimeout(hurry.t); hurry = {}; }
   document.body.classList.toggle('lefty', !!U.left);
   main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const now = U.tab + !!U.left + [...main.querySelectorAll('.todo [data-a],.sheet,.bar [data-a]')].map(e => e.dataset.a || 'sheet'); if (now !== look) { look = now; turned = performance.now(); }
   if (!(U.tab === 'play' && G.phase === 'done' && rest) || !$('#bal').textContent) $('#bal').textContent = usd(S.bal);
   if (U.sheet && U.tab === 'play') $('#back').focus();
   else if (f?.a) [...document.querySelectorAll(`[data-a="${f.a}"]`)].find(b => b.dataset.v === f.v && b.dataset.k === f.k)?.focus({ preventScroll: true });
@@ -293,7 +294,7 @@ function draw() {
 const ON = {
   flip: () => { U.left = !U.left; },
   tab: v => { U.tab = v; U.sure = false; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
-  act: choose, deal: () => deal(false), chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
+  act: choose, deal, sweep: clearTable, chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
   why: () => { U.sheet.why = true; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
   step: (v, k) => { const o = U.tab === 'play' ? U.quiz : C, f = U.tab === 'play' ? k : 'v'; o[f] += +v; if (k === 'left') o[f] = Math.min(Math.max(o[f], 0), G.decks); },
@@ -318,7 +319,7 @@ document.addEventListener('keydown', e => {
     if (U.quiz) return;
     if (k === 'Q') { ON.quiz(); draw(); return; }
     if ('HSDPR'.includes(k) && G.phase === 'play') { choose(k); draw(); } else if (k === 'C') { ON.count(); draw(); }
-    else if ((e.key === ' ' || e.key === 'Enter') && (document.activeElement === document.body || document.activeElement.dataset.a === 'act') && !U.quiz && (G.phase === 'bet' || G.phase === 'done')) { e.preventDefault(); deal(false); draw(); }
+    else if ((e.key === ' ' || e.key === 'Enter') && (document.activeElement === document.body || document.activeElement.dataset.a === 'act') && !U.quiz && (G.phase === 'bet' || G.phase === 'done')) { e.preventDefault(); if (G.phase === 'bet' || cleared()) deal(); else if (!rest) clearTable(); draw(); }
   } else if (U.tab === 'drill' && U.dr === 'hands') {
     if ('HSDPR'.includes(k) && !D?.fb) { answerHand(k); draw(); } else if ((e.key === ' ' || e.key === 'Enter') && D?.fb && document.activeElement.dataset.a !== 'dnext') { e.preventDefault(); nextHand(); draw(); }
   }
