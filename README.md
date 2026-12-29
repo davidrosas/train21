@@ -1,6 +1,6 @@
 # train21
 
-A blackjack basic strategy and Hi-Lo counting trainer. Open `index.html` in a browser; no build is needed. `node build.js` makes the single-file version that gets published, `dist/index.html`.
+A blackjack basic strategy and Hi-Lo counting trainer. Open `index.html` in a browser; no build is needed. `node build.js` makes the published versions: `docs/` for GitHub Pages (works offline) and `dist/index.html`.
 
 - `engine.js`: shoe, round logic, strategy charts, count, mistake record (no DOM)
 - `app.js`, `index.html`: the interface

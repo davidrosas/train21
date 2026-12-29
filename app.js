@@ -241,7 +241,10 @@ function viewRules() {
   <section><h2>Table</h2><p class="dim">These defaults match the chart in your current app. Changes start with the next deal, and the chart follows them.</p>
   ${opt('decks', 'Decks', '', [[4, '4'], [6, '6'], [8, '8']])}${opt('cut', 'Decks left behind the cut card', '', [[1, '1'], [1.5, '1\u00bd'], [2, '2']])}
   ${opt('h17', 'Dealer on soft 17', '', [[false, 'Stands'], [true, 'Hits']])}${opt('das', 'Double after a split', '', yn)}${opt('ls', 'Late surrender', '', yn)}${opt('pay', 'Blackjack pays', '', [[1.5, '3 to 2'], [1.2, '6 to 5']])}</section>
-  <section><h2>Your record</h2><p>${{ ok: 'Saved to your Claude account, so it follows you between devices.', wait: 'Connecting to your saved record\u2026', local: 'Saved in this browser only. Sign in to Claude to carry it between devices.', err: 'Not reaching your Claude account right now. Progress is kept in this browser and will be sent later.' }[cloud]}</p>
+  <section><h2>Your record</h2><p>${{ ok: 'Saved to your Claude account, so it follows you between devices.', wait: 'Connecting to your saved record\u2026', local: window.T21_HOSTED ? 'Saved on this device only. Clearing your browser data erases it, so copy it somewhere now and then.' : 'Saved in this browser only. Sign in to Claude to carry it between devices.', err: 'Not reaching your Claude account right now. Progress is kept in this browser and will be sent later.' }[cloud]}</p>
+  <div class="opt"><div><b>Move my record</b><br><small>Copy it here, then paste it into Train 21 somewhere else. Loading replaces the record there.</small></div>
+  <div class="row"><button class="alt" data-a="copy">Copy my record</button></div>
+  <textarea id="code" rows="2" aria-label="Record to load" placeholder="Paste a copied record here">${U.code || ''}</textarea><div class="row"><button class="alt" data-a="load">Load this record</button></div></div>
   <div class="row" style="justify-content:flex-start">${U.sure ? '<button class="go" data-a="wipe">Erase everything</button><button class="alt" data-a="nowipe">Keep it</button>' : '<button class="alt" data-a="sure">Erase my record</button>'}<claude-share></claude-share></div></section>
   <section><h2>Keyboard</h2><p>H hit, S stand, D double, P split, R surrender, C count, Q quiz me, space or Enter to deal.</p></section></div>`;
 }
@@ -271,7 +274,10 @@ const ON = {
   cgo: () => { C.cards = BJ.newShoe(1).slice(0, C.n); C.is = C.cards.reduce((a, c) => a + BJ.hilo(c), 0); C.i = 0; C.st = 'run'; C.t = setTimeout(tick, C.ms + 300); },
   cans: () => { C.st = 'res'; rec({ t: 'drill', k: 'cnt', ok: C.v === C.is }); },
   cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
-  set: (v, k) => { rec({ t: 'set', k, v: JSON.parse(v) }); D = null; T = null; }, sure: () => { U.sure = true; }, nowipe: () => { U.sure = false; }, wipe: () => { U.sure = false; rec({ t: 'reset' }); D = null; toast('Record erased.'); }
+  set: (v, k) => { rec({ t: 'set', k, v: JSON.parse(v) }); D = null; T = null; }, copy: () => { const t = BJ.pack(S), no = () => { U.code = t; draw(); $('#code').select(); toast('Select all of the text in the box and copy it.', 5000); };
+    try { navigator.clipboard.writeText(t).then(() => toast('Copied. Paste it into the other Train 21.', 4000), no); } catch { no(); } },
+  load: () => { const s = BJ.unpack($('#code').value); if (!s) { U.code = ''; return toast('That isn\u2019t a Train 21 record. Copy it again and paste all of it.', 5000); }
+    rec({ t: 'load', s }); U.code = ''; D = T = null; toast('Record loaded.'); }, sure: () => { U.sure = true; }, nowipe: () => { U.sure = false; }, wipe: () => { U.sure = false; rec({ t: 'reset' }); D = null; toast('Record erased.'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; ON[b.dataset.a](b.dataset.v, b.dataset.k); draw(); });
 document.addEventListener('keydown', e => {

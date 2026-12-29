@@ -103,3 +103,12 @@ test('record: misses rank, then clear after 8 clean answers; events replay', () 
   }
   assert.equal(B.rule('h9-2', R()), 'Hard 9: double against 3 to 6, otherwise hit.');
 });
+
+test('a record survives copy and paste, and junk is refused', () => {
+  const s = B.blank({ h17: true }); B.apply(s, { t: 'dec', d: '2026-01-02', key: 's18-9', pick: 'S', want: 'H' });
+  B.apply(s, { t: 'hand', d: '2026-01-02', net: -25, nets: [-25], aud: [5, 2, 0, 0] });
+  const u = B.unpack(B.pack(s)); for (const k of ['cells', 'days', 'set', 'bal', 'line', 'aud', 'run', 'total']) assert.deepEqual(u[k], s[k], k);
+  for (const x of ['', 'hello', 'T21:' + btoa('{}'), 'T21:' + btoa('null')]) assert.equal(B.unpack(x), null);
+  const evil = B.blank(); evil.cells['<img>'] = { n: 1, x: 1, re: '0', want: 'H', picks: {} }; evil.cells['h16-10'] = { n: '<b>', x: 1, re: '0', want: 'H', picks: { '<i>': 1 } };
+  const c = B.unpack(B.pack(evil)).cells; assert.deepEqual(c, { 'h16-10': { n: 0, x: 1, re: '0', want: 'H', picks: {} } });
+});

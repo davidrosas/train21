@@ -198,8 +198,25 @@ const BJ = (() => {
     else if (e.t === 'set') s.set[e.k] = e.v;
     else if (e.t === 'chips') s.bal += e.v;
     else if (e.t === 'reset') { const n = blank(s.set); n.rev = s.rev; n.seen = s.seen; Object.assign(s, n, { total: 0, run: 0 }); }
+    else if (e.t === 'load') Object.assign(s, e.s, { rev: s.rev, seen: s.seen });
     if (e.dev) s.seen[e.dev] = e.seq;
     return s;
+  }
+  // Record as a line of text, to carry between devices. Reading one keeps only values of the expected shape.
+  const pack = s => 'T21:' + btoa(JSON.stringify({ ...s, seen: {}, rev: 0 }));
+  function unpack(text) {
+    let r; try { r = JSON.parse(atob(text.trim().replace(/^T21:/, ''))); } catch { return null; }
+    if (!r || r.v !== 1 || typeof r.cells !== 'object' || typeof r.days !== 'object') return null;
+    const b = blank(), num = (x, d = 0) => Number.isFinite(x) ? x : d, nums = (o, like) => Object.fromEntries(Object.keys(like).map(k => [k, num(o?.[k], like[k])]));
+    const plays = 'HSDPRIN?';
+    for (const [k, c] of Object.entries(r.cells)) if (/^(x_)?[hspi]\d{1,2}-\d{1,2}$/.test(k) && /^[01]{1,8}$/.test(c.re) && c.want?.length === 1 && plays.includes(c.want))
+      b.cells[k] = { n: num(c.n), x: num(c.x), re: c.re, want: c.want, picks: Object.fromEntries(Object.entries(c.picks || {}).filter(([p, n]) => p.length === 1 && plays.includes(p) && Number.isFinite(n))) };
+    for (const [d, x] of Object.entries(r.days)) if (/^\d{4}-\d\d-\d\d$/.test(d)) b.days[d] = nums(x, { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: 0, x: 0 });
+    for (const k in SETTINGS) if (typeof r.set?.[k] === typeof SETTINGS[k] && /^[\w.]+$/.test(r.set[k])) b.set[k] = r.set[k];
+    for (const k of ['chk', 'drill', 'aud']) b[k] = nums(r[k], b[k]);
+    if (Array.isArray(r.line) && r.line.length && r.line.every(Number.isFinite)) b.line = r.line.slice(-240);
+    b.bal = num(r.bal, 5000); b.step = Math.max(1, num(r.step, 1)); b.total = num(r.total); b.run = num(r.run);
+    return b;
   }
   const misses = c => (c.re.match(/0/g) || []).length;
   // Cells still being missed, worst first. A cell leaves after 8 clean answers in a row.
@@ -262,6 +279,6 @@ const BJ = (() => {
     'h12-5': 'Hit 12 against 5 below \u22122.', 'h12-6': `Hit 12 against 6 below ${r.h17 ? '\u22123' : '\u22121'}.` });
 
   return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, cutReached,
-    SETTINGS, blank, apply, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
+    SETTINGS, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
 })();
 if (typeof module !== 'undefined') module.exports = BJ;
