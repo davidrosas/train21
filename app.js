@@ -104,15 +104,15 @@ function viewPlay() {
   <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${hands}</div></div></div><div class="bar">${bar}</div></section></div>` + sheet();
 }
 // Card size depends only on the space and the number of hands, never on how many cards are out,
-// so hitting never shrinks anything. Cards sit side by side while they fit, then slide closer together.
+// so hitting never shrinks anything. Cards overlap down to the corner index, tighter only if a long hand would not fit.
 function fit() {
   const p = $('.play'); if (!p) return;
   const W = p.clientWidth - 12, half = (p.clientHeight - 12 - 36 - 8) / 2, pc = $('#pc'), hs = [...pc.querySelectorAll('.cards')], n = hs.length;
-  const lay = (el, w, cw) => { const k = el.children.length; el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * 1.04, (w - cw) / (k - 1)) : cw) + 'px'); };
-  const one = Math.max(40, Math.min(W / 2.05, half / 1.4)); lay($('#dc'), W, one);
+  const lay = (el, w, cw) => { const k = el.children.length; el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * .25, (w - cw) / (k - 1)) : cw) + 'px'); };
+  const one = Math.max(40, Math.min(W / 2.2, half / 1.4 * .88)); lay($('#dc'), W, one);
   if (n < 2) return hs.forEach(h => lay(h, W, one));
   let best = 0, cols = n, colW = 0;
-  for (const c of new Set([n, Math.ceil(n / 2)])) { const r = Math.ceil(n / c), w = (W - 8 * (c - 1)) / c - 10, x = Math.max(34, Math.min(w / 1.7, ((half - 4 * (r - 1)) / r - 24) / 1.4)); if (x > best) { best = x; cols = c; colW = w; } }
+  for (const c of new Set([n, Math.ceil(n / 2)])) { const r = Math.ceil(n / c), w = (W - 8 * (c - 1)) / c - 10, x = Math.max(34, Math.min(one, w / 1.55, ((half - 4 * (r - 1)) / r - 24) / 1.4)); if (x > best) { best = x; cols = c; colW = w; } }
   pc.style.gridTemplateColumns = `repeat(${cols},${colW + 10}px)`; hs.forEach(h => lay(h, colW, best));
 }
 function sheet() {

@@ -47,7 +47,7 @@ main{flex:1;overflow:auto;position:relative}
 .go{background:var(--card);color:var(--dark);font-weight:700;min-height:54px;padding:0 10px}.go:active{background:#dcd4c2}.go:disabled{opacity:.28;cursor:default}
 .alt{border:1.5px solid #5d8ba3;padding:0 14px}.alt:active{background:#ffffff22}.alt[aria-pressed=true],.alt[aria-checked=true]{background:var(--card);color:var(--dark);border-color:var(--card);font-weight:650}
 .chip{width:46px;height:46px;flex:none;padding:0;border-radius:50%;font-weight:750;font-size:15px;color:#fff;border:5px dashed #fffc;background:var(--c);box-shadow:0 0 0 2px var(--c),0 2px 5px #0007}
-.traybox .alt{padding:2px;font-size:14px;line-height:1.15;flex:none}.traybox.q .alt{visibility:hidden}
+.traybox .alt{height:46px;padding:2px;font-size:14px;line-height:1.15;flex:none}.traybox.q .alt{visibility:hidden}
 .sheet{position:absolute;inset:0;background:#04182599;display:grid;place-items:center;padding:14px;z-index:5}
 .sheet>div{background:var(--card);color:var(--dark);border-radius:14px;padding:18px;max-width:430px;width:100%;box-shadow:0 12px 40px #000a}
 .sheet .row{justify-content:flex-end;margin-top:8px}.sheet .alt{border-color:#8b9aa3}.sheet .pri{background:var(--dark);color:#fff;font-weight:650;padding:0 18px}
@@ -78,7 +78,8 @@ table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:ta
 .dmid .tray{width:112px;height:min(46vh,380px);flex:none}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:6px;width:min(100%,520px);margin:auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:520px){.step{grid-template-columns:repeat(2,minmax(0,1fr)) 56px repeat(2,minmax(0,1fr))}.step span:first-child{grid-column:1/-1;margin-bottom:-2px}.step i{grid-column:1/-1;text-align:left}}
-@media(max-width:520px){.chip{width:40px;min-height:40px;height:40px;border-width:4px;font-size:13px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
+@media(max-width:520px){.go{padding:0 2px;font-size:15px}.mid{gap:6px;font-size:13px;line-height:1.15}.mid b{display:block;margin:0;font-size:18px}.res{font-size:20px}.traybox .alt{font-size:13px;white-space:nowrap}.traybox [data-a=quiz],.traybox [data-a=leave]{white-space:normal}.chip{width:40px;min-height:40px;height:40px;border-width:4px;font-size:13px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
+@media(max-width:380px){.felt .bar .row{gap:4px}.chip{width:34px;height:34px;min-height:34px;border-width:3px;font-size:13px}.felt .bar .row .alt{padding:0 7px;font-size:14px}}
 </style></head><body>
 <header><nav aria-label="Sections"><button data-a="tab" data-v="play">Play</button><button data-a="tab" data-v="drill">Drill</button><button data-a="tab" data-v="record">Record</button><button data-a="tab" data-v="rules">Rules</button></nav><span id="bal"></span></header>
 <main id="main"></main><div id="toast" role="status" aria-live="polite"></div>
