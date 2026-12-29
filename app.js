@@ -44,11 +44,11 @@ async function connect() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
 // ---------- screen state ----------
-let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', sel: null, dr: 'hands', ...LS.get('U') };
+let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', rv: 'miss', f: { p: 'any', c: 'any' }, sel: null, dr: 'hands', ...LS.get('U') };
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
-const snap = () => { LS.set('G', G); const { tab, left, ch, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, ch, bet, chips, show, since, judged, quiz, scope, dr }); };
+const snap = () => { LS.set('G', G); const { tab, left, ch, bet, chips, show, since, judged, quiz, scope, rv, f, dr } = U; LS.set('U', { tab, left, ch, bet, chips, show, since, judged, quiz, scope, rv, f, dr }); };
 function toast(t, ms = 2600) { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', ms); }
 
 // ---------- cards ----------
@@ -88,6 +88,23 @@ const cleared = () => G.phase === 'done' && G.tray === G.pos;
 function clearTable() { if (G.phase !== 'done' || U.quiz || cleared()) return; G.tray = G.pos; if (S.set.every && U.since >= S.set.every) ask(false); else shuffleIfDue(); }
 function shuffleIfDue() { if (BJ.cutReached(G)) { BJ.sweep(G, S.set); U.since = 0; toast('New shoe. The count is back to 0.'); } }
 function pickUp() { grab = {}; clearTable(); draw(); }
+// Updates only what changed on the table, so cards already down are left alone.
+function paint(html) {
+  if (!main.firstElementChild?.matches('.table')) { main.innerHTML = html; return; }
+  const t = document.createElement('template'); t.innerHTML = html; kids(main, t.content);
+}
+function kids(a, b) {
+  const x = [...a.childNodes], y = [...b.childNodes];
+  y.forEach((n, i) => { const o = x[i]; if (!o) a.append(n); else same(o, n); }); x.slice(y.length).forEach(n => n.remove());
+}
+function same(o, n) {
+  if (o.nodeName !== n.nodeName || o.dataset?.id !== n.dataset?.id || o.classList?.contains('late') || n.classList?.contains('late')) return o.replaceWith(n);
+  if (o.nodeType !== 1) { if (o.data !== n.data) o.data = n.data; return; }
+  if (o.dataset.id) return;
+  for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && name !== 'style') o.removeAttribute(name); // fit() owns the other styles
+  for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+  kids(o, n);
+}
 function viewPlay() {
   const phase = G.phase, q = U.quiz, done = phase === 'done', live = phase === 'play' || phase === 'ins', set = S.set;
   // Each new card gets a landing time, kept across redraws, so nothing jumps ahead of the dealer.
@@ -96,7 +113,7 @@ function viewPlay() {
   const one = (c, id, dealer) => { ids.push(id); if (!shown.has(id)) { if (dealer) next += turn - gap; due[id] = next; next += gap; }
     const wait = due[id] - now; if (wait > 0 && c !== null) unseen += BJ.hilo(c);
     if (dealer && id[1] > 1 && wait > 10) { soon = Math.min(soon, wait); return ''; } // not on the table yet, and the row must not hint at it
-    const h = card(c, wait > -200 ? Math.round(wait) : null); return id === 'd1false' && due.d1true <= now ? h.replace(' in"', ' turn"').replace('style="', `style="--d:${Math.round(wait)}ms;`) : h; }; // the hole card turns over in place
+    const h = card(c, wait > -200 ? Math.round(wait) : null).replace('<div', `<div data-id="${G.tray}-${id}-${c}"`); return id === 'd1false' && due.d1true <= now ? h.replace(' in"', ' turn"').replace('style="', `style="--d:${Math.round(wait)}ms;`).replace('</svg>', '</svg><i></i>') : h; }; // the hole card turns over in place
   const hv = G.hands.map(() => []); let dv = [];
   const first = G.hands.length === 1 && !shown.size; // opening deal goes round the table
   const dc = i => dv[i] = one(G.hole && i === 1 ? null : G.dealer[i], `d${i}${i === 1 ? G.hole : ''}`, done && i > 0), pc = (h, i) => hv[h][i] = one(G.hands[h].c[i], `${G.hands[h].c[i]}-${h}-${i}`);
@@ -105,11 +122,13 @@ function viewPlay() {
   shown = new Set(ids); rest = Math.max(0, ...ids.map(id => due[id] ? due[id] - now + 220 : 0));
   clearTimeout(landed); if (rest && (done || U.show)) landed = setTimeout(() => { if (U.tab === 'play') draw(); }, Math.min(soon, rest + 20));
   const late = x => rest && done ? `<span class="late" style="animation-delay:${Math.round(rest)}ms">${x}</span>` : x;
-  const tot = c => { const t = total(c); return (t.soft && t.t < 21 && !done ? 'soft ' : '') + t.t; }, showT = set.totals || done;
-  const hands = G.hands.map((h, j) => { const t = total(h.c).t;
-    const lab = done && G.hands.length > 1 ? `${tot(h.c)}, ${h.net > 0 ? 'won' : h.net < 0 ? 'lost' : 'push'} ${h.net ? usd(Math.abs(h.net)) : ''}` : showT ? tot(h.c) : t > 21 ? 'Bust' : '';
+  const tot = c => { const t = total(c); return (t.soft && t.t < 21 && !done ? 'soft ' : '') + t.t + (t.t > 21 ? ' Bust' : ''); };
+  // Your total runs as you play, dimmed until the hand is finished. It waits only for the opening cards to land.
+  const mine = (h, j) => { const w = h.c.length === 2 ? due[`${h.c[1]}-${j}-1`] - now + 220 : 0; return `<b class="${done || j < G.cur ? '' : 'run'} ${w > 0 ? 'late' : ''}" ${w > 0 ? `style="animation-delay:${Math.round(w)}ms"` : ''}>${tot(h.c)}</b>`; };
+  const hands = G.hands.map((h, j) => {
+    const end = done ? late(`${h.net > 0 ? 'won' : h.net < 0 ? 'lost' : 'push'} ${h.net ? usd(Math.abs(h.net)) : ''}`) : '';
     if (G.hands.length === 1) return `<div class="hand"><div class="cards">${hv[j].join('')}</div></div>`;
-    return `<div class="hand ${phase === 'play' && G.hands.length > 1 && j === G.cur ? 'on' : ''}"><div class="cards">${hv[j].join('')}</div><span>${late(lab)}${h.dbl ? (lab ? ', ' : '') + 'doubled' : ''}</span></div>`; }).join('');
+    return `<div class="hand ${phase === 'play' && G.hands.length > 1 && j === G.cur ? 'on' : ''}"><span>${mine(h, j)} ${h.dbl ? 'doubled ' : ''}${end}</span><div class="cards">${hv[j].join('')}</div></div>`; }).join('');
   // A reminder when a decision drags on. The clock starts once the cards are down, and stops for a pop-up or count check.
   const turnKey = live && !q && !U.sheet ? [G.pos, G.cur, phase].join() : '', nag = set.nag ?? BJ.SETTINGS.nag;
   if (hurry.key !== turnKey) { clearTimeout(hurry.t); hurry = { key: turnKey }; if (turnKey && nag) hurry.t = setTimeout(() => { hurry.on = true; if (U.tab === 'play') draw(); }, rest + nag * 1000); }
@@ -117,7 +136,7 @@ function viewPlay() {
   if (grab.pos !== G.pos || !done || gone) { clearTimeout(grab.t); grab = {}; }
   if (done && !gone && !q && set.grab && !grab.t) grab = { pos: G.pos, t: setTimeout(pickUp, rest + set.grab * 1000) };
   const res = done && `<span class="res${rest ? ' late' : ''}" style="animation-delay:${Math.round(rest)}ms">${G.net > 0 ? `You win ${usd(G.net)}` : G.net < 0 ? `You lose ${usd(-G.net)}` : 'Push'}</span>`;
-  const lone = G.hands.length === 1, youT = lone && showT ? tot(G.hands[0].c) : '', dealT = done || (set.totals && G.dealer.length) ? tot(G.hole ? [G.dealer[0]] : G.dealer) : '';
+  const lone = G.hands.length === 1, youT = lone ? mine(G.hands[0], 0) : '', dealT = done ? tot(G.dealer) : '';
   const k = BJ.count(G), mode = q && set.tray === 'num' && !q.done ? 'lines' : set.tray;
   let todo;
   if (phase === 'ins') todo = '<button class="go" data-a="act" data-v="I">Insurance</button><button class="go" data-a="act" data-v="N">No insurance</button>';
@@ -126,21 +145,23 @@ function viewPlay() {
   else todo = `<div class="chips">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><div class="bet">Bet <b>${usd(U.bet)}</b></div><button class="go deal" data-a="deal">Deal</button>`;
   if (live) todo = `<small>Bet ${usd(G.hands.reduce((a, h) => a + h.bet, 0))}</small><button class="alt" data-a="hint">Hint</button>` + todo;
   const util = `<button class="alt" data-a="leave">Leave table</button><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show ? `RC ${sg(k.rc - unseen)}<br>TC ${sg(Math.round((k.rc - unseen) / k.left * 10) / 10)}` : 'Count'}</button>`;
-  main.innerHTML = `<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
-  <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div></div>
-  <div class="mid"><span>Dealer<b>${gone ? '' : late(dealT)}</b></span><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span><span>${lone || !G.hands.length ? `You<b>${gone ? '' : late(youT)}</b>` : ''}</span></div>
-  <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet();
+  paint(`<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
+  <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div>${gone || !G.hands.length ? '' : `<div class="who">Dealer<b>${late(dealT)}</b></div>`}</div>
+  <div class="mid"><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span></div>
+  <div class="seat">${lone && !gone ? `<div class="who">You${youT}</div>` : ''}<div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet());
 }
 // Card size depends only on the space and the number of hands, never on how many cards are out,
 // so hitting never shrinks anything. Cards overlap down to the corner index, tighter only if a long hand would not fit.
 function fit() {
   const p = $('.play'); if (!p) return;
-  const W = p.clientWidth - 12, half = (p.clientHeight - 12 - 36 - 8) / 2, pc = $('#pc'), hs = [...pc.querySelectorAll('.cards')], n = hs.length;
-  const lay = (el, w, cw) => { const k = el.children.length; el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * .25, (w - cw) / (k - 1)) : cw) + 'px'); };
+  const W = p.clientWidth - 12, half = (p.clientHeight - 12 - 36 - 8) / 2 - 26, pc = $('#pc'), hs = [...pc.querySelectorAll('.cards')], n = hs.length;
+  const lay = (el, w, cw) => { const k = el.children.length; el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * .25, (w - cw) / (k - 1)) : cw) + 'px');
+    // Placed as if it were two cards, and more are added to the right, so a new card doesn't move the others until space runs out.
+    const st = Math.min(cw * .25, (w - cw) / Math.max(1, k - 1)); el.style.width = w + 'px'; el.style.paddingLeft = Math.max(0, Math.min((w - cw * 1.25) / 2, w - cw - st * (k - 1))) + 'px'; };
   const one = Math.max(40, Math.min(150, W / 1.9, half / 1.4 * .88)); lay($('#dc'), W, one);
-  if (n < 2) return hs.forEach(h => lay(h, W, one));
+  pc.style.gridTemplateColumns = ''; if (n < 2) return hs.forEach(h => lay(h, W, one));
   let best = 0, cols = n, colW = 0;
-  for (const c of new Set([n, Math.ceil(n / 2)])) { const r = Math.ceil(n / c), w = (W - 8 * (c - 1)) / c - 10, x = Math.max(34, Math.min(one, w / 1.55, ((half - 4 * (r - 1)) / r - 24) / 1.4)); if (x > best) { best = x; cols = c; colW = w; } }
+  for (const c of new Set([n, Math.ceil(n / 2)])) { const r = Math.ceil(n / c), w = (W - 8 * (c - 1)) / c - 10, x = Math.max(34, Math.min(one, w / 1.55, ((half + 26 - 4 * (r - 1)) / r - 24) / 1.4)); if (x > best) { best = x; cols = c; colW = w; } }
   pc.style.gridTemplateColumns = `repeat(${cols},${colW + 10}px)`; hs.forEach(h => lay(h, colW, best));
 }
 function sheet() {
@@ -153,6 +174,7 @@ function judge(pick) { // first answer on each decision is the one that counts
   const b = best(); if (!U.judged) { rec({ t: 'dec', d: today(), key: b.key, pick, want: b.act }); U.judged = true; } return b;
 }
 function play(a) {
+  if (a !== best().act) G.bad = true;
   if (a === 'I' || a === 'N') BJ.insure(G, a === 'I'); else BJ.act(G, a);
   U.judged = false; U.sheet = null; if (G.phase === 'done') settle();
 }
@@ -164,7 +186,7 @@ function choose(a) {
 }
 function settle() {
   const cs = G.shoe.slice(G.tray, G.pos);
-  rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
+  rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), tc: G.tc0, bad: !!G.bad, aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
 }
 // Grade what is in view: every face-up card so far, and the tray as drawn. Asked for mid-hand, the hand waits.
 function ask(mine) { U.since = 0; U.quiz = { rc: 0, left: G.decks, tc: 0, mine, k: BJ.count(G) }; }
@@ -173,7 +195,7 @@ function deal() {
   if (U.bet < 5) return toast('Add chips to bet first.');
   const fresh = BJ.sweep(G, S.set); if (fresh) { U.since = 0; toast('New shoe. The count is back to 0.'); }
   if (S.bal < U.bet) { rec({ t: 'chips', v: 5000 }); toast('You were short, so I added $5,000.'); }
-  shown = new Set(); U.judged = false; BJ.deal(G, U.bet); if (G.phase === 'done') settle();
+  shown = new Set(); U.judged = false; G.bad = false; G.tc0 = Math.round(BJ.count(G).tc * 10) / 10; BJ.deal(G, U.bet); if (G.phase === 'done') settle();
 }
 const STEPS = { rc: [5, 1], left: [1], tc: [5, 1] };
 const stepper = (k, label, v, f) => { const [b, s] = STEPS[k]; const bt = (d, t) => `<button data-a="step" data-k="${k}" data-v="${d}" aria-label="${label} ${t}">${t}</button>`;
@@ -203,7 +225,7 @@ function viewDrill() {
     if (!D || (D.none && !U.weak)) nextHand();
     if (D.none) { mid = `<h2>Nothing left to fix</h2><p>Every hand you've missed has had 8 right answers in a row, or you haven't missed one yet.</p>`; bar = `<button class="go" data-a="allhands">Drill the whole chart</button>`; }
     else { const l = dLegal();
-      felt = `<div class="play"><div class="seat"><div class="cards" id="dc">${card(D.up)}</div></div><div class="mid"><span>Dealer</span><span>${D.run} right in a row</span><span>You</span></div><div class="seat"><div class="hands" id="pc"><div class="cards">${D.cards.map(c => card(c)).join('')}</div></div></div></div>`;
+      felt = `<div class="play"><div class="seat"><div class="cards" id="dc">${card(D.up)}</div><div class="who">Dealer</div></div><div class="mid"><span>${D.run} right in a row</span></div><div class="seat"><div class="who">You</div><div class="hands" id="pc"><div class="cards">${D.cards.map(c => card(c)).join('')}</div></div></div></div>`;
       side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="alt" data-a="dwhy">Show me</button><button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
   } else if (U.dr === 'tray') {
     const N = S.set.decks; if (!T || T.decks !== N) T = { decks: N, c: 13 + BJ.rand(N * 52 - 38) };
@@ -225,30 +247,49 @@ function tick() { C.i += C.by; if (C.i >= C.n) { C.st = 'ask'; C.v = 0; } else C
 // ---------- record ----------
 const heat = c => { const m = BJ.misses(c); return m ? `background:color-mix(in srgb,var(--hot) ${Math.round(35 + 65 * Math.min(1, m / Math.min(c.re.length, 4)))}%,var(--deep))` : ''; };
 const picks = c => Object.entries(c.picks).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${DID[p]}${n > 1 ? ` ${n} times` : ''}`).join(', ');
-function viewRecord() {
-  const w = BJ.weak(S), days = Object.entries(S.days), all = {}; for (const [d, x] of days) if (U.scope === 'all' || d === today()) for (const k in x) all[k] = (all[k] || 0) + x[k];
-  const life = days.reduce((a, [, x]) => [a[0] + x.n, a[1] + x.x], [0, 0]), k = S.chk, a = S.aud, dk = S.set.decks;
-  const map = (kd, title) => `<div><h2>${title}</h2><div class="map"><span class="rn">Dealer</span>${BJ.UPS.map(u => `<span>${u === 11 ? 'A' : u}</span>`).join('')}${BJ.ROWS[kd].map(r => `<span class="rn">${BJ.rowName(kd, r)}</span>` + BJ.UPS.map(u => { const key = `${kd}${r}-${u}`, c = S.cells[key], cd = BJ.code(kd, r, u, S.set); return `<button data-a="cell" data-v="${key}" aria-pressed="${U.sel === key}" class="${c ? '' : 'no'}" style="${c ? heat(c) : ''}" aria-label="${BJ.name(key)}: ${cd}${c ? `, missed ${c.x} of ${c.n}` : ''}">${cd}</button>`; }).join('')).join('')}</div>${U.sel && U.sel[0] === kd ? cellInfo() : ''}</div>`;
+// ---------- results ----------
+const SPAN = { today: 1, week: 7, month: 30 };
+function pickRounds() { // the rounds that match the filters, and their totals
+  const f = U.f, day = Date.parse(today()) / 864e5, from = SPAN[U.scope] ? day - SPAN[U.scope] + 1 : -Infinity, plain = f.p === 'any' && f.c === 'any';
+  const log = (S.log || []).filter(([d, tc, bad]) => d >= from && (f.p === 'any' || !!bad === (f.p === 'bad')) && (f.c === 'any' || (tc >= 1 ? 'hi' : tc <= -1 ? 'lo' : 'mid') === f.c));
+  const all = { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0 };
+  if (plain) for (const [d, x] of Object.entries(S.days)) { if (Date.parse(d) / 864e5 >= from) for (const k in all) all[k] += x[k]; }
+  else for (const [, , , net, ...ns] of log) { all.net += net; for (const n of ns) { all.h++; all[n > 0 ? 'w' : n < 0 ? 'l' : 'p']++; if (n > 0) all.won += n; else all.lost -= n; } }
+  let run = 0; const whole = plain && U.scope === 'all', v = whole ? [...S.line] : [0, ...log.map(r => run += r[3])];
+  return { all, v, step: whole ? S.step : 1, part: !whole && (S.total || 0) > (S.log || []).length };
+}
+function viewResults() {
+  const { all, v, step, part } = pickRounds(), a = S.aud, dk = S.set.decks;
   const nat = 2 * (4 * dk * 16 * dk) / (52 * dk * (52 * dk - 1)), fair = [['Ten-value cards', a.t, a.c, 16 / 52], ['Aces', a.a, a.c, 4 / 52], ['Your blackjacks', a.bj, a.r, nat]];
-  main.innerHTML = `<div class="page"><section><h2>${w.length ? 'Memorize these' : life[0] ? 'Nothing to fix right now' : 'Your mistakes will collect here'}</h2>
+  return `<section class="money"><div class="four">${seg('scope', [['today', 'Today'], ['week', '7 days'], ['month', '30 days'], ['all', 'All time']], U.scope)}</div>
+  <div class="hero"><b>${all.net > 0 ? '+' : ''}${usd(all.net)}</b><small id="tip"></small></div>
+  ${v.length > 1 ? '<svg id="line" role="img" aria-label="Money won or lost, round by round"></svg>' : `<p class="none">${all.h ? 'The graph starts with your next hand.' : 'No hands match yet.'}</p>`}
+  <h3>How you played</h3><div class="three">${seg('fp', [['any', 'All hands'], ['ok', 'No mistakes'], ['bad', 'With a mistake']], U.f.p)}</div>
+  <h3>True count when you bet</h3><div class="four">${seg('fc', [['any', 'Any'], ['hi', 'High'], ['mid', 'Even'], ['lo', 'Low']], U.f.c)}</div><small>High is +1 or more. Low is \u22121 or less.</small>
+  ${part ? `<p class="dim">The graph and the filters only cover your last ${fmt(S.log?.length || 0)} rounds. Earlier ones were saved as totals.</p>` : ''}
+  ${all.h ? `<div class="wl" aria-hidden="true"><i style="flex:${all.w};background:var(--card)"></i><i style="flex:${all.p};background:#6f94a7"></i><i style="flex:${all.l};background:var(--red)"></i></div><small>${fmt(all.h)} hands: won ${all.w} (${pct(all.w, all.h)}), pushed ${all.p} (${pct(all.p, all.h)}), lost ${all.l} (${pct(all.l, all.h)})</small>` : ''}
+  <div class="stats"><div><b>${usd(all.won)}</b><small>won</small></div><div><b>${usd(all.lost)}</b><small>lost</small></div></div></section>
+  <section><h2>Is the deal fair?</h2><p class="dim">Each shoe is ${dk} full decks, shuffled once by your device\u2019s secure random generator and dealt in order to the cut card. Here is what you\u2019ve been dealt against what the math expects.</p>
+  <table><thead><tr><th>Table play only</th><th>Dealt</th><th>Expected</th><th>Verdict</th></tr></thead><tbody>${fair.map(([n, x, of, p]) => { const sd = Math.sqrt(p * (1 - p) / of), z = Math.abs(x / of - p) / sd; return `<tr><td>${n}</td><td>${of ? (x / of * 100).toFixed(1) + '%' : '\u2013'}</td><td>${(p * 100).toFixed(1)}%</td><td>${of * p < 10 ? 'Too few yet' : z < 2 ? 'Normal' : z < 3 ? 'Unusual' : 'Very unusual'}</td></tr>`; }).join('')}</tbody></table></section>`;
+}
+function viewRecord() {
+  const top = `<div class="duo">${seg('rv', [['money', 'Results'], ['miss', 'Mistakes']], U.rv)}</div>`;
+  if (U.rv === 'money') { main.innerHTML = `<div class="page">${top}${viewResults()}</div>`; return line(); }
+  const w = BJ.weak(S), days = Object.entries(S.days);
+  const life = days.reduce((a, [, x]) => [a[0] + x.n, a[1] + x.x], [0, 0]), k = S.chk;
+  const map = (kd, title) => `<div><h2>${title}</h2><div class="map"><span class="rn">Dealer</span>${BJ.UPS.map(u => `<span>${u === 11 ? 'A' : u}</span>`).join('')}${BJ.ROWS[kd].map(r => `<span class="rn">${BJ.rowName(kd, r)}</span>` + BJ.UPS.map(u => { const key = `${kd}${r}-${u}`, c = S.cells[key], cd = BJ.code(kd, r, u, S.set); return `<button data-a="cell" data-v="${key}" aria-pressed="${U.sel === key}" class="${c ? '' : 'no'}" style="${c ? heat(c) : ''}" aria-label="${BJ.name(key)}: ${cd}${c ? `, missed ${c.x} of ${c.n}` : ''}">${cd}</button>`; }).join('')).join('')}</div>${U.sel && U.sel[0] === kd ? cellInfo() : ''}</div>`;
+  main.innerHTML = `<div class="page">${top}<section><h2>${w.length ? 'Memorize these' : life[0] ? 'Nothing to fix right now' : 'Your mistakes will collect here'}</h2>
   <p class="dim">${w.length ? 'Worst first. A hand drops off after 8 right answers in a row.' : life[0] ? 'Hands you miss show up here, worst first.' : 'Play or drill some hands. Each wrong first answer is saved with the hand, the dealer\u2019s card and what you chose.'}</p>
   ${w.length ? `<ul class="miss">${w.slice(0, U.more ? 99 : 6).map(c => `<li><b>${BJ.name(c.key)}</b><span class="pl">${ACT[c.want]}</span><p>You ${picks(c)}. Missed ${c.x} of ${c.n}. ${BJ.rule(c.key, S.set)}</p></li>`).join('')}</ul><div class="row" style="justify-content:flex-start"><button class="go" data-a="fix">Drill my mistakes</button>${w.length > 6 ? `<button class="alt" data-a="more">${U.more ? 'Show fewer' : `Show all ${w.length}`}</button>` : ''}</div>` : ''}</section>
   <section class="stats" aria-label="Accuracy"><div><b>${pct(life[0] - life[1], life[0])}</b><small>right first time, ${fmt(life[0])} decisions</small></div><div><b>${pct(k.rc, k.n)}</b><small>running count, ${k.n} checks${k.close ? `. Another ${pct(k.close, k.n)} close` : ''}</small></div><div><b>${pct(k.tray, k.n)}</b><small>decks left</small></div><div><b>${pct(k.tc, k.n)}</b><small>true count</small></div></section>
-  <section class="maps"><p class="dim">The full chart for your rules. Redder means more misses in your last 8 tries. Greyed letters haven\u2019t come up yet. H hit, S stand, P split, Dh double or hit, Ds double or stand${S.set.ls ? ', R surrender first' : ''}. Tap a square for details.</p>${map('h', 'Hard hands')}${map('s', 'Soft hands')}${map('p', 'Pairs')}</section>
-  <section><h2>Results</h2><div class="row" style="justify-content:flex-start">${seg('scope', [['today', 'Today'], ['all', 'All time']], U.scope)}</div>
-  <div class="stats"><div><b>${all.net > 0 ? '+' : ''}${usd(all.net || 0)}</b><small>net</small></div><div><b>${fmt(all.h || 0)}</b><small>hands</small></div><div><b>${usd(all.won || 0)}</b><small>won</small></div><div><b>${usd(all.lost || 0)}</b><small>lost</small></div></div>
-  ${all.h ? `<div class="wl" aria-hidden="true"><i style="flex:${all.w || 0};background:var(--card)"></i><i style="flex:${all.p || 0};background:#6f94a7"></i><i style="flex:${all.l || 0};background:var(--red)"></i></div><small>Won ${all.w || 0} (${pct(all.w, all.h)}), pushed ${all.p || 0} (${pct(all.p, all.h)}), lost ${all.l || 0} (${pct(all.l, all.h)})</small>` : ''}
-  ${S.line.length > 2 ? '<p style="margin:18px 0 4px">Money won or lost, all time <small id="tip"></small></p><svg id="line" role="img" aria-label="Running profit over all rounds played"></svg>' : ''}</section>
-  <section><h2>Is the deal fair?</h2><p class="dim">Each shoe is ${dk} full decks, shuffled once by your device\u2019s secure random generator and dealt in order to the cut card. Here is what you\u2019ve been dealt against what the math expects.</p>
-  <table><thead><tr><th>Table play only</th><th>Dealt</th><th>Expected</th><th>Verdict</th></tr></thead><tbody>${fair.map(([n, x, of, p]) => { const sd = Math.sqrt(p * (1 - p) / of), z = Math.abs(x / of - p) / sd; return `<tr><td>${n}</td><td>${of ? (x / of * 100).toFixed(1) + '%' : '\u2013'}</td><td>${(p * 100).toFixed(1)}%</td><td>${of * p < 10 ? 'Too few yet' : z < 2 ? 'Normal' : z < 3 ? 'Unusual' : 'Very unusual'}</td></tr>`; }).join('')}</tbody></table></section></div>`;
-  line();
+  <section class="maps"><p class="dim">The full chart for your rules. Redder means more misses in your last 8 tries. Greyed letters haven\u2019t come up yet. H hit, S stand, P split, Dh double or hit, Ds double or stand${S.set.ls ? ', R surrender first' : ''}. Tap a square for details.</p>${map('h', 'Hard hands')}${map('s', 'Soft hands')}${map('p', 'Pairs')}</section></div>`;
 }
 function cellInfo() { const c = S.cells[U.sel]; return `<p style="margin:12px 0 0" role="status"><b>${BJ.name(U.sel)}.</b> ${BJ.rule(U.sel, S.set)} ${c ? (c.x ? `Missed ${c.x} of ${c.n}: you ${picks(c)}.` : `Right all ${c.n} times.`) : 'Not seen yet.'}</p>`; }
 function line() {
-  const s = $('#line'); if (!s) return; const W = s.clientWidth, H = 170, v = S.line, lo = Math.min(0, ...v), hi = Math.max(0, ...v), r = hi - lo || 1;
-  const x = i => 4 + i / (v.length - 1) * (W - 12), y = n => 12 + (hi - n) / r * (H - 24), end = v.length - 1;
-  s.innerHTML = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#4f86a3"/><polyline points="${v.map((n, i) => x(i) + ',' + y(n)).join(' ')}" fill="none" stroke="#fbf7ee" stroke-width="2" stroke-linejoin="round"/><g id="cur"><line y1="0" y2="${H}" stroke="#a9c6d5" stroke-width="1"/><circle r="5" fill="#fbf7ee" stroke="#0d4a6b" stroke-width="2"/></g>`;
-  const at = i => { const [l, c] = $('#cur').children; l.setAttribute('x1', x(i)); l.setAttribute('x2', x(i)); c.setAttribute('cx', x(i)); c.setAttribute('cy', y(v[i])); $('#tip').textContent = `${v[i] > 0 ? '+' : ''}${usd(v[i])} after ${fmt(i * S.step)} rounds`; };
+  const s = $('#line'); if (!s) return; const W = s.clientWidth, H = 190, { v, step } = pickRounds(), lo = Math.min(0, ...v), hi = Math.max(0, ...v), r = hi - lo || 1;
+  const x = i => 4 + i / (v.length - 1) * (W - 12), y = n => 18 + (hi - n) / r * (H - 36), end = v.length - 1;
+  s.innerHTML = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#4f86a3"/><polyline points="${v.map((n, i) => x(i) + ',' + y(n)).join(' ')}" fill="none" stroke="#fbf7ee" stroke-width="2" stroke-linejoin="round"/>${hi ? `<text x="4" y="11">+${usd(hi)}</text>` : ''}${lo ? `<text x="4" y="${H - 2}">${usd(lo)}</text>` : ''}<g id="cur"><line y1="0" y2="${H}" stroke="#a9c6d5" stroke-width="1"/><circle r="5" fill="#fbf7ee" stroke="#0d4a6b" stroke-width="2"/></g>`;
+  const at = i => { const [l, c] = $('#cur').children; l.setAttribute('x1', x(i)); l.setAttribute('x2', x(i)); c.setAttribute('cx', x(i)); c.setAttribute('cy', y(v[i])); $('#tip').textContent = `${v[i] > 0 ? '+' : ''}${usd(v[i])} after ${fmt(i * step)} ${i * step === 1 ? 'round' : 'rounds'}`; };
   at(end); s.onpointermove = e => at(Math.max(0, Math.min(end, Math.round((e.offsetX - 4) / (W - 12) * end)))); s.onpointerleave = () => at(end);
 }
 
@@ -278,8 +319,7 @@ function viewRules() {
   ${opt('pace', 'Dealing speed', '', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
   ${opt('grab', 'Dealer picks up the cards', 'Counts from the dealer\u2019s last card. You bet once the cards are gone, and you can always clear them sooner.', [[0, 'When I tap'], [6, 'After 6 seconds'], [3, 'After 3 seconds']])}
   ${opt('every', 'Ask me the count', 'You can also press Quiz me at any point.', [[0, 'Never'], [2, 'Every 2 rounds'], [4, 'Every 4'], [8, 'Every 8']])}
-  ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10, and offers insurance, which is right only at +3 or higher. Learn the chart first.', [[false, 'Off'], [true, 'On']])}
-  ${opt('totals', 'Show hand totals', '', yn)}</section>
+  ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10, and offers insurance, which is right only at +3 or higher. Learn the chart first.', [[false, 'Off'], [true, 'On']])}</section>
   <section><h2>Table</h2><p class="dim">These defaults match the chart in your current app. Changes start with the next deal, and the chart follows them.</p>
   ${opt('decks', 'Decks', '', [[4, '4'], [6, '6'], [8, '8']])}${opt('cut', 'Decks left behind the cut card', '', [[1, '1'], [1.5, '1\u00bd'], [2, '2']])}
   ${opt('h17', 'Dealer on soft 17', '', [[false, 'Stands'], [true, 'Hits']])}${opt('das', 'Double after a split', '', yn)}${opt('ls', 'Late surrender', '', yn)}${opt('pay', 'Blackjack pays', '', [[1.5, '3 to 2'], [1.2, '6 to 5']])}</section>
@@ -321,7 +361,7 @@ const ON = {
   cn: v => { C.n = +v; }, cms: v => { C.ms = +v; }, cby: v => { C.by = +v; }, cstop: () => { clearTimeout(C.t); C.st = 'idle'; },
   cgo: () => { C.cards = BJ.newShoe(1).slice(0, C.n); C.is = C.cards.reduce((a, c) => a + BJ.hilo(c), 0); C.i = 0; C.st = 'run'; C.t = setTimeout(tick, C.ms + 300); },
   cans: () => { C.st = 'res'; rec({ t: 'drill', k: 'cnt', ok: C.v === C.is }); },
-  cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
+  cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, rv: v => { U.rv = v; }, fp: v => { U.f.p = v; }, fc: v => { U.f.c = v; }, money: () => { ON.tab('record'); U.rv = 'money'; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
   set: (v, k) => { rec({ t: 'set', k, v: JSON.parse(v) }); D = null; T = null; }, copy: () => { const t = BJ.pack(S), no = () => { U.code = t; draw(); $('#code').select(); toast('Select all of the text in the box and copy it.', 5000); };
     try { navigator.clipboard.writeText(t).then(() => toast('Copied. Paste it into the other Train 21.', 4000), no); } catch { no(); } },
   load: () => { const s = BJ.unpack($('#code').value); if (!s) { U.code = ''; return toast('That isn\u2019t a Train 21 record. Copy it again and paste all of it.', 5000); }

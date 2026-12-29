@@ -181,9 +181,9 @@ const BJ = (() => {
   }
 
   // ---------- record ----------
-  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, totals: false, grab: 0, pace: 'normal', nag: 10 };
+  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, grab: 0, pace: 'normal', nag: 10 };
   const blank = set => ({ v: 1, rev: 0, seen: {}, set: { ...SETTINGS, ...set }, bal: 5000, cells: {}, days: {},
-    line: [0], step: 1, chk: { n: 0, rc: 0, tray: 0, tc: 0, close: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
+    line: [0], step: 1, log: [], chk: { n: 0, rc: 0, tray: 0, tc: 0, close: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
   // Every change is an event, so progress made offline can be replayed on top of the saved copy.
   function apply(s, e) {
     const day = () => s.days[e.d] ||= { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: 0, x: 0 };
@@ -196,6 +196,7 @@ const BJ = (() => {
       const d = day();
       for (const n of e.nets) { d.h++; d[n > 0 ? 'w' : n < 0 ? 'l' : 'p']++; if (n > 0) d.won += n; else d.lost -= n; }
       d.net += e.net; s.bal += e.net; s.total = (s.total || 0) + 1;
+      if (e.tc !== undefined) { (s.log ||= []).push([Date.parse(e.d) / 864e5, e.tc, e.bad ? 1 : 0, e.net, ...e.nets]); if (s.log.length > 5000) s.log.shift(); }
       if (s.total % s.step === 0) s.line.push(e.net + (s.run || 0));
       s.run = (s.run || 0) + e.net;
       if (s.line.length > 240) { s.line = s.line.filter((_, i) => i % 2 === 0); s.step *= 2; }
@@ -222,6 +223,7 @@ const BJ = (() => {
     for (const k in SETTINGS) if (typeof r.set?.[k] === typeof SETTINGS[k] && /^[\w.]+$/.test(r.set[k])) b.set[k] = r.set[k];
     for (const k of ['chk', 'drill', 'aud']) b[k] = nums(r[k], b[k]);
     if (Array.isArray(r.line) && r.line.length && r.line.every(Number.isFinite)) b.line = r.line.slice(-240);
+    if (Array.isArray(r.log)) b.log = r.log.filter(x => Array.isArray(x) && x.length > 4 && x.length < 12 && x.every(Number.isFinite)).slice(-5000);
     b.bal = num(r.bal, 5000); b.step = Math.max(1, num(r.step, 1)); b.total = num(r.total); b.run = num(r.run);
     return b;
   }
