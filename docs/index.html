@@ -18,7 +18,11 @@ nav{display:flex;flex:1}nav button{padding:0 clamp(9px,2.6vw,20px);color:var(--d
 #bal{font-weight:700;font-variant-numeric:tabular-nums}
 main{flex:1;overflow:auto;position:relative}
 /* table */
-.table{height:100%;display:grid;grid-template-columns:clamp(74px,14vw,112px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.table{height:100%;display:grid;grid-template-columns:clamp(56px,11vw,92px) minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto}.table>.bar{grid-column:1/-1}
+.thumb{width:clamp(94px,17vw,124px);min-height:0;background:var(--rail);padding:8px 6px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.util,.todo{display:flex;flex-direction:column;gap:7px;text-align:center}.todo{justify-content:flex-end}
+.thumb .alt{min-height:42px;padding:2px;font-size:14px;line-height:1.15}.thumb .go{min-height:58px;padding:0 2px;line-height:1.15}.thumb .deal{min-height:76px;font-size:19px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:7px 4px;justify-items:center;padding-bottom:3px}.thumb .bet{min-height:42px;gap:6px}
 .traybox{min-height:0;background:var(--deep);padding:8px 7px 10px;display:flex;flex-direction:column;gap:7px;text-align:center}
 .tray{flex:1;position:relative;border:3px solid #7fa3b6;border-top:0;border-radius:0 0 7px 7px;background:linear-gradient(90deg,#1a5272,#0f3f5a);margin-top:10px}
 .stack{position:absolute;left:3px;right:3px;bottom:0;background:repeating-linear-gradient(#efe8d8 0 1px,#c9bfa9 1px 2px,#f7f1e3 2px 3px);transition:height .35s}
@@ -43,22 +47,22 @@ main{flex:1;overflow:auto;position:relative}
 .mid{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;height:36px;padding:0 6px;color:var(--dim);font-size:15px;white-space:nowrap}.mid>:last-child{text-align:right}.mid b{color:#fff;font-size:21px;margin-left:5px}
 .res{color:#fff;font-size:clamp(21px,4vw,27px);font-weight:750;animation:fade .2s both}@keyframes fade{from{opacity:0}}
 .bar{background:var(--rail);padding:10px;display:flex;flex-direction:column;gap:9px}
-.betrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px}.bet{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid #5d8ba3;border-radius:8px;color:var(--dim)}.bet b{color:#fff;font-size:24px;font-variant-numeric:tabular-nums}.felt .bar>.row{height:46px;flex-wrap:nowrap}
+.bet{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid #5d8ba3;border-radius:8px;color:var(--dim)}.bet b{color:#fff;font-size:24px;font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 .acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
 .go{background:var(--card);color:var(--dark);font-weight:700;min-height:54px;padding:0 10px}.go:active{background:#dcd4c2}.go:disabled{opacity:.28;cursor:default}
 .alt{border:1.5px solid #5d8ba3;padding:0 14px}.alt:active{background:#ffffff22}.alt[aria-pressed=true],.alt[aria-checked=true]{background:var(--card);color:var(--dark);border-color:var(--card);font-weight:650}
-.chip{width:46px;height:46px;flex:none;padding:0;border-radius:50%;font-weight:750;font-size:15px;color:#fff;border:5px dashed #fffc;background:var(--c);box-shadow:0 0 0 2px var(--c),0 2px 5px #0007}
-.traybox .alt{height:46px;padding:2px;font-size:14px;line-height:1.15;flex:none}.traybox.q .alt{visibility:hidden}
-.sheet{position:absolute;inset:0;background:#04182599;display:grid;place-items:center;padding:14px;z-index:5}
+.chip{width:40px;height:40px;min-height:40px;flex:none;padding:0;border-radius:50%;font-weight:750;font-size:13px;color:#fff;border:4px dashed #fffc;background:var(--c);box-shadow:0 0 0 2px var(--c),0 2px 5px #0007}
+.chip.clr{border:1.5px solid #5d8ba3;background:none;box-shadow:none;font-weight:500;font-size:12px}
+.sheet{position:absolute;inset:0;background:#04182599;display:grid;place-items:end;padding:12px;z-index:5}
 .sheet>div{background:var(--card);color:var(--dark);border-radius:14px;padding:18px;max-width:430px;width:100%;box-shadow:0 12px 40px #000a}
-.sheet .row{justify-content:flex-end;margin-top:8px}.sheet .alt{border-color:#8b9aa3}.sheet .pri{background:var(--dark);color:#fff;font-weight:650;padding:0 18px}
+.sheet .row{flex-direction:column;align-items:flex-end;margin-top:8px}.sheet button{min-width:150px;min-height:50px}.sheet .alt{border-color:#8b9aa3}.sheet .pri{background:var(--dark);color:#fff;font-weight:650;padding:0 18px}
 .sheet :focus-visible{outline-color:var(--felt)}
 #toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:10px;z-index:9;max-width:min(92vw,480px);width:max-content;box-shadow:0 5px 18px #0008}#toast:empty{display:none}
 /* steppers */
-.ask{display:grid;gap:6px;max-width:460px;width:100%;margin:auto}
-.step{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,44px) 60px repeat(2,44px);align-items:center;gap:4px;font-size:15px}.step button{border:1.5px solid #5d8ba3;padding:0;font-weight:650}
-.step output{text-align:center;font-weight:750;font-size:21px;font-variant-numeric:tabular-nums}.step i{font-style:normal;grid-column:span 5;text-align:right}
+.ask{display:grid;gap:6px;max-width:460px;width:100%;margin:0 0 0 auto}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 44px repeat(4,44px);align-items:center;gap:4px;font-size:15px}.step button{border:1.5px solid #5d8ba3;padding:0;font-weight:650}
+.step output{text-align:center;font-weight:750;font-size:21px;font-variant-numeric:tabular-nums}.step i{font-style:normal;grid-column:span 5;text-align:right;min-height:0}
 .bad{color:#ffb3b0;font-weight:650}.good{font-weight:650}
 /* pages */
 .page{max-width:940px;margin:auto;padding:20px max(16px,3vw) 60px;display:grid;gap:34px;grid-template-columns:minmax(0,1fr)}
@@ -78,11 +82,13 @@ table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:ta
 textarea{width:100%;font:16px ui-monospace,monospace;color:var(--ink);background:var(--deep);border:1.5px solid #5d8ba3;border-radius:8px;padding:10px;resize:vertical}textarea::placeholder{color:var(--dim)}
 .drill{height:100%;display:flex;flex-direction:column}.dtop{min-height:62px;align-content:center;padding:4px 12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .dmid{flex:1;display:grid;place-items:center;align-content:center;gap:14px;padding:10px 14px;text-align:center;--cw:clamp(70px,min(22vw,19vh),140px)}
-.dmid .tray{width:112px;height:min(46vh,380px);flex:none}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:6px;width:min(100%,520px);margin:auto}
+.dmid .tray{width:112px;height:min(46vh,380px);flex:none}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:6px;width:min(100%,264px);margin:0 0 0 auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:520px){.step{grid-template-columns:repeat(2,minmax(0,1fr)) 56px repeat(2,minmax(0,1fr))}.step span:first-child{grid-column:1/-1;margin-bottom:-2px}.step i{grid-column:1/-1;text-align:left}}
-@media(max-width:520px){.go{padding:0 2px;font-size:15px}.mid{gap:6px;font-size:13px;line-height:1.15}.mid b{display:block;margin:0;font-size:18px}.res{font-size:20px}.traybox .alt{font-size:13px;white-space:nowrap}.traybox [data-a=quiz],.traybox [data-a=leave]{white-space:normal}.chip{width:40px;min-height:40px;height:40px;border-width:4px;font-size:13px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
-@media(max-width:380px){.felt .bar .row{gap:4px}.chip{width:34px;height:34px;min-height:34px;border-width:3px;font-size:13px}.felt .bar .row .alt{padding:0 7px;font-size:14px}}
+.dhand{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr)}
+.drill .bar .row{justify-content:flex-end}.drill .bar>.go,.drill .bar>.alt{width:min(100%,220px);margin-left:auto}
+@media(max-width:520px){.go{font-size:15px}.mid{gap:4px;font-size:13px;line-height:1.15;padding:0 2px}.mid b{display:block;margin:0;font-size:18px}.res{font-size:18px;line-height:1;white-space:normal;text-align:center}.read{font-size:11px;margin:0 -4px}.mark b{font-size:12px;padding:0 3px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
+@media(max-width:380px){.mid{grid-template-columns:auto minmax(0,1fr) auto}.res{display:block;font-size:17px;max-width:5.2em;margin:auto}}
+@media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}}
 </style></head><body>
 <header><nav aria-label="Sections"><button data-a="tab" data-v="play">Play</button><button data-a="tab" data-v="drill">Drill</button><button data-a="tab" data-v="record">Record</button><button data-a="tab" data-v="rules">Rules</button></nav><span id="bal"></span></header>
 <main id="main"></main><div id="toast" role="status" aria-live="polite"></div>
@@ -449,6 +455,9 @@ function tray(cards, decks, mode) {
 const tcNow = () => S.set.dev && G.r.dev ? BJ.count(G).tc : null;
 const best = () => G.phase === 'ins' ? { act: G.r.dev && BJ.count(G).tc >= 3 ? 'I' : 'N', key: 'i0-11' } : BJ.ideal(G.hands[G.cur].c, val(G.dealer[0]), BJ.legal(G), G.r, tcNow());
 const DID = { H: 'hit', S: 'stood', D: 'doubled', P: 'split', R: 'surrendered', I: 'took insurance', N: 'skipped insurance', '?': 'asked for the answer' };
+// Buttons sit under the right thumb: rarely used ones at the top, the ones for every hand at the bottom.
+const thumb = (util, todo) => `<div class="thumb"><div class="util">${util}</div><div class="todo">${todo}</div></div>`;
+const acts = (a, ok) => [...(S.set.ls ? ['R'] : []), 'P', 'H', 'S', 'D'].map(v => `<button class="go" data-a="${a}" data-v="${v}" ${ok[v] ? '' : 'disabled'}>${v === 'R' ? 'Give up' : ACT[v]}</button>`).join('');
 function viewPlay() {
   const phase = G.phase, q = U.quiz, done = phase === 'done', live = phase === 'play' || phase === 'ins', set = S.set;
   let delay = 0; const ids = [], one = (c, id) => { ids.push(id); const h = card(c, id, shown.has(id) ? 0 : delay); if (!shown.has(id)) delay += 170; return h; };
@@ -466,16 +475,16 @@ function viewPlay() {
   const res = done && `<span class="res" style="animation-delay:${delay}ms">${G.net > 0 ? `You win ${fmt(G.net)}` : G.net < 0 ? `You lose ${fmt(-G.net)}` : 'Push'}</span>`;
   const lone = G.hands.length === 1, youT = lone && showT ? tot(G.hands[0].c) : '', dealT = done || (set.totals && G.dealer.length) ? tot(G.hole ? [G.dealer[0]] : G.dealer) : '';
   const k = BJ.count(G), mode = q && set.tray === 'num' && !q.done ? 'lines' : set.tray;
-  let bar;
-  if (q) bar = quizBar(q);
-  else if (phase === 'ins') bar = `<div class="acts"><button class="go" data-a="act" data-v="N">No insurance</button><button class="go" data-a="act" data-v="I">Insurance</button></div>`;
-  else if (phase === 'play') { const l = BJ.legal(G); bar = `<div class="acts">${['H', 'S', 'D', 'P', ...(set.ls ? ['R'] : [])].map(a => `<button class="go" data-a="act" data-v="${a}" ${l[a] ? '' : 'disabled'}>${a === 'R' ? 'Give up' : ACT[a]}</button>`).join('')}</div>`; }
-  else bar = `<div class="betrow"><div class="bet">Bet <b>${U.bet}</b></div><button class="go" data-a="deal">Deal</button></div><div class="row">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add ${v} to bet">${v}</button>`).join('')}<button class="alt" data-a="clear">Clear</button></div>`;
-  if (live && !q) bar += `<div class="row"><button class="alt" data-a="hint">Hint</button><small>Bet ${fmt(G.hands.reduce((a, h) => a + h.bet, 0))}</small></div>`;
-  main.innerHTML = `<div class="table"><aside class="traybox ${q ? 'q' : ''}">${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show && !q ? `RC ${sg(k.rc)}<br>TC ${sg(Math.round(k.tc * 10) / 10)}` : 'Count'}</button><button class="alt" data-a="leave">Leave table</button></aside>
+  let todo;
+  if (phase === 'ins') todo = '<button class="go" data-a="act" data-v="I">Insurance</button><button class="go" data-a="act" data-v="N">No insurance</button>';
+  else if (phase === 'play') todo = acts('act', BJ.legal(G));
+  else todo = `<div class="chips">${[[5, '#b3222a'], [10, '#2f6f8c'], [25, '#1d7a4a'], [50, '#b07a12'], [100, '#26292c']].map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add ${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><div class="bet">Bet <b>${U.bet}</b></div><button class="go deal" data-a="deal">Deal</button>`;
+  if (live) todo = `<small>Bet ${fmt(G.hands.reduce((a, h) => a + h.bet, 0))}</small><button class="alt" data-a="hint">Hint</button>` + todo;
+  const util = `<button class="alt" data-a="leave">Leave table</button><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show ? `RC ${sg(k.rc)}<br>TC ${sg(Math.round(k.tc * 10) / 10)}` : 'Count'}</button>`;
+  main.innerHTML = `<div class="table"><aside class="traybox">${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
   <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${dv.join('')}</div></div>
   <div class="mid"><span>Dealer<b>${dealT}</b></span><span>${res || (G.hands.length ? '' : 'Place your bet')}</span><span>${lone || !G.hands.length ? `You<b>${youT}</b>` : ''}</span></div>
-  <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${hands}</div></div></div><div class="bar">${bar}</div></section></div>` + sheet();
+  <div class="seat"><div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + sheet();
 }
 // Card size depends only on the space and the number of hands, never on how many cards are out,
 // so hitting never shrinks anything. Cards overlap down to the corner index, tighter only if a long hand would not fit.
@@ -483,7 +492,7 @@ function fit() {
   const p = $('.play'); if (!p) return;
   const W = p.clientWidth - 12, half = (p.clientHeight - 12 - 36 - 8) / 2, pc = $('#pc'), hs = [...pc.querySelectorAll('.cards')], n = hs.length;
   const lay = (el, w, cw) => { const k = el.children.length; el.style.setProperty('--cw', cw + 'px'); el.style.setProperty('--st', (k > 1 ? Math.min(cw * .25, (w - cw) / (k - 1)) : cw) + 'px'); };
-  const one = Math.max(40, Math.min(W / 2.2, half / 1.4 * .88)); lay($('#dc'), W, one);
+  const one = Math.max(40, Math.min(150, W / 1.9, half / 1.4 * .88)); lay($('#dc'), W, one);
   if (n < 2) return hs.forEach(h => lay(h, W, one));
   let best = 0, cols = n, colW = 0;
   for (const c of new Set([n, Math.ceil(n / 2)])) { const r = Math.ceil(n / c), w = (W - 8 * (c - 1)) / c - 10, x = Math.max(34, Math.min(one, w / 1.55, ((half - 4 * (r - 1)) / r - 24) / 1.4)); if (x > best) { best = x; cols = c; colW = w; } }
@@ -527,7 +536,7 @@ function deal(checked) {
 }
 const STEPS = { rc: [5, 1], tray: [1, .5], tc: [5, 1] };
 const stepper = (k, label, v, f) => { const [b, s] = STEPS[k]; const bt = (d, t) => `<button data-a="step" data-k="${k}" data-v="${d}" aria-label="${label} ${t}">${t}</button>`;
-  const t = x => x === .5 ? '\u00bd' : x; return `<div class="step"><span>${label}</span>${bt(-b, '\u2212' + t(b))}${bt(-s, '\u2212' + t(s))}<output>${f(v)}</output>${bt(s, '+' + t(s))}${bt(b, '+' + t(b))}</div>`; };
+  const t = x => x === .5 ? '\u00bd' : x; return `<div class="step"><span>${label}</span><output>${f(v)}</output>${bt(-b, '\u2212' + t(b))}${bt(-s, '\u2212' + t(s))}${bt(s, '+' + t(s))}${bt(b, '+' + t(b))}</div>`; };
 function quizBar(q) {
   const k = q.k;
   if (!q.done) return `<div class="ask"><b>Count check</b>${stepper('rc', 'Running count', q.rc, sg)}${stepper('tray', 'Decks in tray', q.tray, frac)}${stepper('tc', 'True count', q.tc, sg)}<div class="acts"><button class="alt" data-a="qskip">Skip</button><button class="go" data-a="qgo">Check</button></div></div>`;
@@ -547,14 +556,13 @@ function answerHand(a) {
   if (ok) { D.run++; nextHand(); toast('Right: ' + ACT[a].toLowerCase(), 900); } else { D.run = 0; D.fb = { ...b, pick: a }; }
 }
 function viewDrill() {
-  let mid, bar, felt = '';
+  let mid, bar, felt = '', side = '';
   if (U.dr === 'hands') {
     if (!D || (D.none && !U.weak)) nextHand();
     if (D.none) { mid = `<h2>Nothing left to fix</h2><p>Every hand you've missed has had 8 right answers in a row, or you haven't missed one yet.</p>`; bar = `<button class="go" data-a="allhands">Drill the whole chart</button>`; }
     else { const l = dLegal();
       felt = `<div class="play"><div class="seat"><div class="cards" id="dc">${card(D.up)}</div></div><div class="mid"><span>Dealer</span><span>${D.run} right in a row</span><span>You</span></div><div class="seat"><div class="hands" id="pc"><div class="cards">${D.cards.map(c => card(c)).join('')}</div></div></div></div>`;
-      bar = D.fb ? '<button class="go" data-a="dnext">Next hand</button>' : `<div class="acts">${['H', 'S', 'D', 'P', ...(S.set.ls ? ['R'] : [])].map(a => `<button class="go" data-a="dans" data-v="${a}" ${l[a] ? '' : 'disabled'}>${a === 'R' ? 'Give up' : ACT[a]}</button>`).join('')}</div>`; }
-    bar += `<div class="row">${seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0')}</div>`;
+      side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
   } else if (U.dr === 'tray') {
     const N = S.set.decks; if (!T || T.decks !== N) T = { decks: N, c: 13 + BJ.rand(N * 52 - 38) };
     const is = Math.min(Math.max(BJ.half(T.c), .5), N - .5), pr = S.drill;
@@ -568,7 +576,7 @@ function viewDrill() {
       if (pr.cntN) mid += `<small>${pct(pr.cntOk, pr.cntN)} right over ${pr.cntN} ${pr.cntN === 1 ? 'run' : 'runs'}</small>`;
       bar = `<div class="row">${seg('cn', [['10', '10 cards'], ['20', '20'], ['40', '40']], '' + C.n)}</div><div class="row">${seg('cms', [['1100', 'Slow'], ['700', 'Medium'], ['400', 'Fast']], '' + C.ms)}${seg('cby', [['1', 'Singles'], ['2', 'Pairs']], '' + C.by)}</div><button class="go" data-a="cgo">Start</button>`; }
   }
-  main.innerHTML = `<div class="drill"><div class="dtop">${felt && D.fb ? `<div class="fb" role="status"><b>${ACT[D.fb.act]}, not ${ACT[D.fb.pick].toLowerCase()}</b>${BJ.rule(D.fb.key, S.set)}</div>` : seg('dr', [['hands', 'Hands'], ['tray', 'Discard tray'], ['count', 'Count']], U.dr)}</div>${felt || `<div class="dmid">${mid}</div>`}<div class="bar">${bar}</div></div>`;
+  main.innerHTML = `<div class="drill"><div class="dtop">${felt && D.fb ? `<div class="fb" role="status"><b>${ACT[D.fb.act]}, not ${ACT[D.fb.pick].toLowerCase()}</b>${BJ.rule(D.fb.key, S.set)}</div>` : seg('dr', [['hands', 'Hands'], ['tray', 'Discard tray'], ['count', 'Count']], U.dr)}</div>${felt ? `<div class="dhand">${felt}${side}</div>` : `<div class="dmid">${mid}</div><div class="bar">${bar}</div>`}</div>`;
 }
 function tick() { C.i += C.by; if (C.i >= C.n) { C.st = 'ask'; C.v = 0; } else C.t = setTimeout(tick, C.ms); if (U.tab === 'drill' && U.dr === 'count') draw(); }
 
@@ -624,7 +632,9 @@ function viewRules() {
 }
 
 // ---------- wiring ----------
+let look = '', turned = -1e4;
 function draw() {
+  const now = [U.tab, G.phase, !!U.sheet, !!U.quiz, !!D?.fb].join(); if (now !== look) { look = now; turned = performance.now(); }
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
@@ -653,7 +663,7 @@ const ON = {
   load: () => { const s = BJ.unpack($('#code').value); if (!s) { U.code = ''; return toast('That isn\u2019t a Train 21 record. Copy it again and paste all of it.', 5000); }
     rec({ t: 'load', s }); U.code = ''; D = T = null; toast('Record loaded.'); }, sure: () => { U.sure = true; }, nowipe: () => { U.sure = false; }, wipe: () => { U.sure = false; rec({ t: 'reset' }); D = null; toast('Record erased.'); }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; ON[b.dataset.a](b.dataset.v, b.dataset.k); draw(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || b.closest('.thumb,.sheet,.bar') && performance.now() - turned < (window.T21_TAP ?? 350)) return; ON[b.dataset.a](b.dataset.v, b.dataset.k); draw(); });
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const k = e.key.toUpperCase();
   if (U.tab === 'play') {
