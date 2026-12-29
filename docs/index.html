@@ -66,6 +66,14 @@ main{flex:1;overflow:auto;position:relative}
 .step{display:grid;grid-template-columns:minmax(0,1fr) 44px repeat(4,44px);align-items:center;gap:4px;font-size:15px}.step button{border:1.5px solid #5d8ba3;padding:0;font-weight:650}
 .step.two button{grid-column:span 2}.step output{text-align:center;font-weight:750;font-size:21px;font-variant-numeric:tabular-nums}.step i{font-style:normal;grid-column:span 5;text-align:right;min-height:0}
 .bad{color:#ffb3b0;font-weight:650}.good{font-weight:650}.near{color:#ffd166;font-weight:650}
+/* charts */
+.chart{height:100%;display:flex;flex-direction:column}.say{padding:9px 12px 7px;min-height:74px;line-height:1.3}.say b{display:block;font-size:18px}.say small{display:block}
+.gridwrap{flex:1;min-height:0;overflow:auto;padding:0 8px;display:flex}.grid{flex:1;max-width:760px;min-height:calc((var(--n) + 1)*25px);max-height:calc((var(--n) + 1)*56px);margin:auto;height:100%;display:grid;grid-template-columns:44px repeat(10,minmax(0,1fr));grid-template-rows:24px repeat(var(--n),minmax(0,1fr));gap:2px;text-align:center}
+.grid>*{display:grid;place-items:center;font-weight:650;font-size:15px}.grid span{color:var(--dim)}.grid span.hit{color:#ffd166;font-weight:800}.grid .you{font-size:13px;font-weight:500}
+.grid button{min-height:0;padding:0;border-radius:2px}.cH{background:#d6c57f}.cS{background:#dba9a6}.cD{background:#8fc3da}.cP{background:#a9d3b5}.cR{background:#c6afd9}.grid button,.key i{color:#14202a}
+.grid .far{opacity:.45}.grid .me{outline:4px solid #fff;outline-offset:-1px;z-index:1;font-weight:850;font-size:18px;animation:me .5s 5 both}@keyframes me{50%{outline-color:#0000;background:#fff}}
+.key{display:flex;flex-wrap:wrap;gap:4px 12px;padding:7px 12px;font-size:13px;color:var(--dim)}.key i{font-style:normal;font-weight:650;display:inline-block;min-width:26px;text-align:center;border-radius:2px;margin-right:5px}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 /* pages */
 .page{max-width:940px;margin:auto;padding:20px max(16px,3vw) 60px;display:grid;gap:34px;grid-template-columns:minmax(0,1fr)}
 .miss{display:grid;gap:0;margin:8px 0 14px;padding:0;list-style:none}
@@ -90,6 +98,8 @@ textarea{width:100%;font:16px ui-monospace,monospace;color:var(--ink);background
 .drill .bar .row{justify-content:flex-end}.drill .bar>.go,.drill .bar>.alt{width:min(100%,220px);margin-left:auto}
 @media(max-width:520px){.go{font-size:15px}.mid{gap:4px;font-size:13px;line-height:1.15;padding:0 2px}.mid b{display:block;margin:0;font-size:18px}.res{font-size:18px;line-height:1;white-space:normal;text-align:center}.read{font-size:11px;margin:0 -4px}.mark b{font-size:12px;padding:0 3px}.bar .row{gap:6px}.bar .row .alt{padding:0 10px}}
 @media(max-width:380px){.mid{grid-template-columns:auto minmax(0,1fr) auto}.res{display:block;font-size:17px;max-width:5.2em;margin:auto}}
+@media(max-width:430px){header{padding:4px 8px;gap:2px}nav button{padding:0 6px;font-size:15px}#bal{font-size:15px}nav button{flex:none}.grid{grid-template-columns:36px repeat(10,minmax(0,1fr))}.grid>*{font-size:14px}}
+@media(max-width:375px){nav button{padding:0 5px;font-size:14px}#bal{font-size:13px}}
 .flip{min-height:44px;padding:0;font-size:12px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none}
 .lefty .thumb{order:-1}.lefty .traybox{order:1}.lefty .table{grid-template-columns:auto minmax(0,1fr) clamp(56px,11vw,92px)}.lefty .table>.bar{order:2}.lefty .dhand{grid-template-columns:auto minmax(0,1fr)}
 .lefty .table:not(:has(.thumb)){grid-template-columns:minmax(0,1fr) clamp(56px,11vw,92px)}
@@ -98,7 +108,7 @@ textarea{width:100%;font:16px ui-monospace,monospace;color:var(--ink);background
 .lefty .drill .bar .row{justify-content:flex-start}.lefty .drill .bar>.go,.lefty .drill .bar>.alt{margin:0 auto 0 0}
 @media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}.lefty .thumb{flex-direction:row-reverse}}
 </style></head><body>
-<header><nav aria-label="Sections"><button data-a="tab" data-v="play">Play</button><button data-a="tab" data-v="drill">Drill</button><button data-a="tab" data-v="record">Record</button><button data-a="tab" data-v="rules">Rules</button></nav><span id="bal"></span></header>
+<header><nav aria-label="Sections"><button data-a="tab" data-v="play">Play</button><button data-a="tab" data-v="drill">Drill</button><button data-a="tab" data-v="chart">Charts</button><button data-a="tab" data-v="record">Record</button><button data-a="tab" data-v="rules">Rules</button></nav><span id="bal"></span></header>
 <main id="main"></main><div id="toast" role="status" aria-live="polite"></div>
 <script>
 // Train 21 engine: fair shoe, round logic, strategy, record keeping. No DOM in here.
@@ -443,7 +453,7 @@ let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: 
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
-const snap = () => { LS.set('G', G); const { tab, left, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, bet, chips, show, since, judged, quiz, scope, dr }); };
+const snap = () => { LS.set('G', G); const { tab, left, ch, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, ch, bet, chips, show, since, judged, quiz, scope, dr }); };
 function toast(t, ms = 2600) { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', ms); }
 
 // ---------- cards ----------
@@ -542,7 +552,7 @@ function sheet() {
   const s = U.sheet; if (!s) return '';
   const what = s.key[0] === 'i' ? 'the insurance bet' : BJ.name(s.key).replace(/^(Hard|Pair|Soft)/, m => m.toLowerCase());
   const title = s.pick === '?' ? `${ACT[s.want]}` : s.why ? `The play is ${ACT[s.want].toLowerCase()}` : `${ACT[s.pick]}? Not the right play`;
-  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div><h2>${title}</h2><p>${s.why ? BJ.rule(s.key, G.r) : `That's a mistake on ${what}. It's saved to your record.`}</p><div class="row">${s.why ? '' : '<button class="alt" data-a="why">Show me</button>'}${s.pick !== '?' ? `<button class="alt" data-a="force">${ACT[s.pick]} anyway</button>` : ''}<button class="pri" data-a="back" id="back">Go back</button></div></div></div>`;
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div><h2>${title}</h2><p>${s.why ? BJ.rule(s.key, G.r) : `That's a mistake on ${what}. It's saved to your record.`}</p><div class="row">${s.why && (s.pick !== '?' || s.key[0] === 'i') ? '' : `<button class="alt" data-a="why">${s.why ? 'See the chart' : 'Show me'}</button>`}${s.pick !== '?' ? `<button class="alt" data-a="force">${ACT[s.pick]} anyway</button>` : ''}<button class="pri" data-a="back" id="back">Go back</button></div></div></div>`;
 }
 function judge(pick) { // first answer on each decision is the one that counts
   const b = best(); if (!U.judged) { rec({ t: 'dec', d: today(), key: b.key, pick, want: b.act }); U.judged = true; } return b;
@@ -599,7 +609,7 @@ function viewDrill() {
     if (D.none) { mid = `<h2>Nothing left to fix</h2><p>Every hand you've missed has had 8 right answers in a row, or you haven't missed one yet.</p>`; bar = `<button class="go" data-a="allhands">Drill the whole chart</button>`; }
     else { const l = dLegal();
       felt = `<div class="play"><div class="seat"><div class="cards" id="dc">${card(D.up)}</div></div><div class="mid"><span>Dealer</span><span>${D.run} right in a row</span><span>You</span></div><div class="seat"><div class="hands" id="pc"><div class="cards">${D.cards.map(c => card(c)).join('')}</div></div></div></div>`;
-      side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
+      side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="alt" data-a="dwhy">Show me</button><button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
   } else if (U.dr === 'tray') {
     const N = S.set.decks; if (!T || T.decks !== N) T = { decks: N, c: 13 + BJ.rand(N * 52 - 38) };
     const exact = N - T.c / 52, ok = BJ.leftOk(T.got, exact), say = ok ? T.got : BJ.full(exact), pr = S.drill;
@@ -647,6 +657,21 @@ function line() {
   at(end); s.onpointermove = e => at(Math.max(0, Math.min(end, Math.round((e.offsetX - 4) / (W - 12) * end)))); s.onpointerleave = () => at(end);
 }
 
+// ---------- charts ----------
+const KIND = { h: 'Hard', s: 'Soft', p: 'Pairs' };
+const MEAN = { H: 'Hit', S: 'Stand', P: 'Split', Dh: 'Double, or hit if you can\u2019t', Ds: 'Double, or stand if you can\u2019t', Rh: 'Surrender, or hit if you can\u2019t', Rs: 'Surrender, or stand if you can\u2019t', Rp: 'Surrender, or split if you can\u2019t' };
+// Opened from a mistake (U.why), the square in question blinks and the way back is one tap.
+function viewChart() {
+  const w = U.why, kd = U.ch || 'h', r = w?.from === 'play' ? G.r : S.set, at = w ? BJ.parse(w.key) : U.pick && BJ.parse(U.pick), on = at && at.k === kd ? at : null, seen = new Set();
+  const cells = BJ.ROWS[kd].map(row => `<span class="${on?.row === row ? 'hit' : ''}">${kd === 'h' && row === 8 ? '5\u20138' : kd === 'h' && row === 18 ? '18+' : BJ.rowName(kd, row)}</span>` + BJ.UPS.map(u => { const c = BJ.code(kd, row, u, r), me = on?.row === row && on.up === u; seen.add(c);
+    return `<button data-a="sq" data-v="${kd}${row}-${u}" class="c${c[0]} ${me ? 'me' : w && on && on.row !== row && on.up !== u ? 'far' : ''}" aria-label="${BJ.name(`${kd}${row}-${u}`)}: ${MEAN[c]}">${c}</button>`; }).join('')).join('');
+  const key = w ? w.key : on && U.pick, head = key ? `<b>${BJ.name(key)}: ${w ? ACT[w.want].toLowerCase() : MEAN[BJ.code(kd, at.row, at.up, r)].toLowerCase()}</b><small>${BJ.rule(key, r)}${at.dev ? ' The chart shows the play to make without counting.' : ''}</small>` : '<b>What to do with your first two cards</b><small>Find your hand on the left and the dealer\u2019s card along the top. Tap a square for its rule.</small>';
+  main.innerHTML = `<div class="chart"><div class="say" role="status">${head}</div><div class="gridwrap"><div class="grid" style="--n:${BJ.ROWS[kd].length}"><span class="you">You</span>${BJ.UPS.map(u => `<span class="${on?.up === u ? 'hit' : ''}">${u === 11 ? 'A' : u}</span>`).join('')}${cells}</div></div>
+  <div class="key">${Object.keys(MEAN).filter(c => seen.has(c)).map(c => `<span><i class="c${c[0]}">${c}</i>${MEAN[c]}</span>`).join('')}</div>
+  <div class="bar"><div class="kinds">${seg('ch', Object.entries(KIND), kd)}</div>${w ? `<button class="go" data-a="unwhy">${w.from === 'play' ? 'Back to the hand' : 'Back to the drill'}</button>` : ''}</div></div>`;
+}
+const showMe = (key, want, from) => { U.why = { key, want, from }; U.ch = BJ.parse(key).k; U.tab = 'chart'; };
+
 // ---------- rules ----------
 function viewRules() {
   const opt = (k, title, note, opts) => `<div class="opt"><div><b>${title}</b>${note ? `<br><small>${note}</small>` : ''}</div><div class="row">${opts.map(([v, t]) => `<button class="alt" data-a="set" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${(S.set[k] ?? BJ.SETTINGS[k]) === v}">${t}</button>`).join('')}</div></div>`;
@@ -677,7 +702,7 @@ function draw() {
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   if (U.tab !== 'play') { clearTimeout(hurry.t); hurry = {}; }
   document.body.classList.toggle('lefty', !!U.left);
-  main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
+  main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules, chart: viewChart })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const now = U.tab + !!U.left + [...main.querySelectorAll('.todo [data-a],.sheet,.bar [data-a]')].map(e => e.dataset.a || 'sheet'); if (now !== look) { look = now; turned = performance.now(); }
@@ -688,10 +713,11 @@ function draw() {
 }
 const ON = {
   flip: () => { U.left = !U.left; },
-  tab: v => { U.tab = v; U.sure = false; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
+  tab: v => { U.tab = v; U.sure = false; U.why = null; U.pick = null; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
   act: choose, deal, sweep: clearTable, chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
-  why: () => { U.sheet.why = true; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
+  why: () => { const x = U.sheet; if (x.key[0] === 'i') { x.why = true; return; } U.sheet = null; showMe(x.key, x.want, 'play'); }, dwhy: () => showMe(D.fb.key, D.fb.act, 'drill'),
+  ch: v => { U.ch = v; }, sq: v => { U.pick = v; if (U.why) U.why = null; }, unwhy: () => { U.tab = U.why.from; U.why = null; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
   step: (v, k) => { const o = U.tab === 'play' ? U.quiz : C, f = U.tab === 'play' ? k : 'v'; o[f] += +v; if (k === 'left') o[f] = Math.min(Math.max(o[f], 0), G.decks); },
   qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: BJ.leftOk(q.left, k.exact) }; q.use = q.ok.tray ? q.left : k.left; q.ok.tc = BJ.tcOk(q.tc, k.rc, q.use, k.left, k.exact); q.near = { rc: BJ.near.rc(q.rc, k.rc, k.exact), left: BJ.near.left(q.left, k.exact, k.rc), tc: BJ.near.tc(q.tc, k.rc / q.use) }; q.done = true; rec({ t: 'chk', ...q.ok, close: !q.ok.rc && q.near.rc }); },
   qskip: endQuiz, qnext: endQuiz, quiz: () => { if (!G.pos) toast('Deal a hand first, then I can quiz you.'); else ask(true); },

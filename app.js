@@ -48,7 +48,7 @@ let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: 
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
-const snap = () => { LS.set('G', G); const { tab, left, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, bet, chips, show, since, judged, quiz, scope, dr }); };
+const snap = () => { LS.set('G', G); const { tab, left, ch, bet, chips, show, since, judged, quiz, scope, dr } = U; LS.set('U', { tab, left, ch, bet, chips, show, since, judged, quiz, scope, dr }); };
 function toast(t, ms = 2600) { $('#toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', ms); }
 
 // ---------- cards ----------
@@ -147,7 +147,7 @@ function sheet() {
   const s = U.sheet; if (!s) return '';
   const what = s.key[0] === 'i' ? 'the insurance bet' : BJ.name(s.key).replace(/^(Hard|Pair|Soft)/, m => m.toLowerCase());
   const title = s.pick === '?' ? `${ACT[s.want]}` : s.why ? `The play is ${ACT[s.want].toLowerCase()}` : `${ACT[s.pick]}? Not the right play`;
-  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div><h2>${title}</h2><p>${s.why ? BJ.rule(s.key, G.r) : `That's a mistake on ${what}. It's saved to your record.`}</p><div class="row">${s.why ? '' : '<button class="alt" data-a="why">Show me</button>'}${s.pick !== '?' ? `<button class="alt" data-a="force">${ACT[s.pick]} anyway</button>` : ''}<button class="pri" data-a="back" id="back">Go back</button></div></div></div>`;
+  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div><h2>${title}</h2><p>${s.why ? BJ.rule(s.key, G.r) : `That's a mistake on ${what}. It's saved to your record.`}</p><div class="row">${s.why && (s.pick !== '?' || s.key[0] === 'i') ? '' : `<button class="alt" data-a="why">${s.why ? 'See the chart' : 'Show me'}</button>`}${s.pick !== '?' ? `<button class="alt" data-a="force">${ACT[s.pick]} anyway</button>` : ''}<button class="pri" data-a="back" id="back">Go back</button></div></div></div>`;
 }
 function judge(pick) { // first answer on each decision is the one that counts
   const b = best(); if (!U.judged) { rec({ t: 'dec', d: today(), key: b.key, pick, want: b.act }); U.judged = true; } return b;
@@ -204,7 +204,7 @@ function viewDrill() {
     if (D.none) { mid = `<h2>Nothing left to fix</h2><p>Every hand you've missed has had 8 right answers in a row, or you haven't missed one yet.</p>`; bar = `<button class="go" data-a="allhands">Drill the whole chart</button>`; }
     else { const l = dLegal();
       felt = `<div class="play"><div class="seat"><div class="cards" id="dc">${card(D.up)}</div></div><div class="mid"><span>Dealer</span><span>${D.run} right in a row</span><span>You</span></div><div class="seat"><div class="hands" id="pc"><div class="cards">${D.cards.map(c => card(c)).join('')}</div></div></div></div>`;
-      side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
+      side = thumb(seg('weak', [['0', 'Whole chart'], ['1', 'Only my mistakes']], U.weak ? '1' : '0'), D.fb ? '<button class="alt" data-a="dwhy">Show me</button><button class="go deal" data-a="dnext">Next hand</button>' : acts('dans', l)); }
   } else if (U.dr === 'tray') {
     const N = S.set.decks; if (!T || T.decks !== N) T = { decks: N, c: 13 + BJ.rand(N * 52 - 38) };
     const exact = N - T.c / 52, ok = BJ.leftOk(T.got, exact), say = ok ? T.got : BJ.full(exact), pr = S.drill;
@@ -252,6 +252,21 @@ function line() {
   at(end); s.onpointermove = e => at(Math.max(0, Math.min(end, Math.round((e.offsetX - 4) / (W - 12) * end)))); s.onpointerleave = () => at(end);
 }
 
+// ---------- charts ----------
+const KIND = { h: 'Hard', s: 'Soft', p: 'Pairs' };
+const MEAN = { H: 'Hit', S: 'Stand', P: 'Split', Dh: 'Double, or hit if you can\u2019t', Ds: 'Double, or stand if you can\u2019t', Rh: 'Surrender, or hit if you can\u2019t', Rs: 'Surrender, or stand if you can\u2019t', Rp: 'Surrender, or split if you can\u2019t' };
+// Opened from a mistake (U.why), the square in question blinks and the way back is one tap.
+function viewChart() {
+  const w = U.why, kd = U.ch || 'h', r = w?.from === 'play' ? G.r : S.set, at = w ? BJ.parse(w.key) : U.pick && BJ.parse(U.pick), on = at && at.k === kd ? at : null, seen = new Set();
+  const cells = BJ.ROWS[kd].map(row => `<span class="${on?.row === row ? 'hit' : ''}">${kd === 'h' && row === 8 ? '5\u20138' : kd === 'h' && row === 18 ? '18+' : BJ.rowName(kd, row)}</span>` + BJ.UPS.map(u => { const c = BJ.code(kd, row, u, r), me = on?.row === row && on.up === u; seen.add(c);
+    return `<button data-a="sq" data-v="${kd}${row}-${u}" class="c${c[0]} ${me ? 'me' : w && on && on.row !== row && on.up !== u ? 'far' : ''}" aria-label="${BJ.name(`${kd}${row}-${u}`)}: ${MEAN[c]}">${c}</button>`; }).join('')).join('');
+  const key = w ? w.key : on && U.pick, head = key ? `<b>${BJ.name(key)}: ${w ? ACT[w.want].toLowerCase() : MEAN[BJ.code(kd, at.row, at.up, r)].toLowerCase()}</b><small>${BJ.rule(key, r)}${at.dev ? ' The chart shows the play to make without counting.' : ''}</small>` : '<b>What to do with your first two cards</b><small>Find your hand on the left and the dealer\u2019s card along the top. Tap a square for its rule.</small>';
+  main.innerHTML = `<div class="chart"><div class="say" role="status">${head}</div><div class="gridwrap"><div class="grid" style="--n:${BJ.ROWS[kd].length}"><span class="you">You</span>${BJ.UPS.map(u => `<span class="${on?.up === u ? 'hit' : ''}">${u === 11 ? 'A' : u}</span>`).join('')}${cells}</div></div>
+  <div class="key">${Object.keys(MEAN).filter(c => seen.has(c)).map(c => `<span><i class="c${c[0]}">${c}</i>${MEAN[c]}</span>`).join('')}</div>
+  <div class="bar"><div class="kinds">${seg('ch', Object.entries(KIND), kd)}</div>${w ? `<button class="go" data-a="unwhy">${w.from === 'play' ? 'Back to the hand' : 'Back to the drill'}</button>` : ''}</div></div>`;
+}
+const showMe = (key, want, from) => { U.why = { key, want, from }; U.ch = BJ.parse(key).k; U.tab = 'chart'; };
+
 // ---------- rules ----------
 function viewRules() {
   const opt = (k, title, note, opts) => `<div class="opt"><div><b>${title}</b>${note ? `<br><small>${note}</small>` : ''}</div><div class="row">${opts.map(([v, t]) => `<button class="alt" data-a="set" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${(S.set[k] ?? BJ.SETTINGS[k]) === v}">${t}</button>`).join('')}</div></div>`;
@@ -282,7 +297,7 @@ function draw() {
   const f = document.activeElement?.dataset, sc = main.scrollTop, tab = main.dataset.tab;
   if (U.tab !== 'play') { clearTimeout(hurry.t); hurry = {}; }
   document.body.classList.toggle('lefty', !!U.left);
-  main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules })[U.tab](); fit();
+  main.dataset.tab = U.tab; ({ play: viewPlay, drill: viewDrill, record: viewRecord, rules: viewRules, chart: viewChart })[U.tab](); fit();
   if (tab === U.tab) main.scrollTop = sc; else main.scrollTop = 0;
   document.querySelectorAll('nav button').forEach(b => b.dataset.v === U.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const now = U.tab + !!U.left + [...main.querySelectorAll('.todo [data-a],.sheet,.bar [data-a]')].map(e => e.dataset.a || 'sheet'); if (now !== look) { look = now; turned = performance.now(); }
@@ -293,10 +308,11 @@ function draw() {
 }
 const ON = {
   flip: () => { U.left = !U.left; },
-  tab: v => { U.tab = v; U.sure = false; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
+  tab: v => { U.tab = v; U.sure = false; U.why = null; U.pick = null; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
   act: choose, deal, sweep: clearTable, chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
-  why: () => { U.sheet.why = true; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
+  why: () => { const x = U.sheet; if (x.key[0] === 'i') { x.why = true; return; } U.sheet = null; showMe(x.key, x.want, 'play'); }, dwhy: () => showMe(D.fb.key, D.fb.act, 'drill'),
+  ch: v => { U.ch = v; }, sq: v => { U.pick = v; if (U.why) U.why = null; }, unwhy: () => { U.tab = U.why.from; U.why = null; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
   step: (v, k) => { const o = U.tab === 'play' ? U.quiz : C, f = U.tab === 'play' ? k : 'v'; o[f] += +v; if (k === 'left') o[f] = Math.min(Math.max(o[f], 0), G.decks); },
   qgo: () => { const q = U.quiz, k = q.k; q.ok = { rc: q.rc === k.rc, tray: BJ.leftOk(q.left, k.exact) }; q.use = q.ok.tray ? q.left : k.left; q.ok.tc = BJ.tcOk(q.tc, k.rc, q.use, k.left, k.exact); q.near = { rc: BJ.near.rc(q.rc, k.rc, k.exact), left: BJ.near.left(q.left, k.exact, k.rc), tc: BJ.near.tc(q.tc, k.rc / q.use) }; q.done = true; rec({ t: 'chk', ...q.ok, close: !q.ok.rc && q.near.rc }); },
   qskip: endQuiz, qnext: endQuiz, quiz: () => { if (!G.pos) toast('Deal a hand first, then I can quiz you.'); else ask(true); },
