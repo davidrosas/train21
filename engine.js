@@ -182,7 +182,7 @@ const BJ = (() => {
 
   // ---------- record ----------
   const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, grab: 0, pace: 'normal', nag: 10, unit: 10, bets: 'before' };
-  const BUYIN = 2000;
+  const BUYIN = 5000;
   // Bets by true count, in table minimums: Blackjack Apprenticeship's published 1 to 8 spread, 1 below +2, then +2 to +6.
   // Their page gives +2, +4, +5 and +6; the 3 at +3 is the step between.
   const ladder = unit => [1, 2, 3, 4, 6, 8].map(m => unit * m);
@@ -190,7 +190,7 @@ const BJ = (() => {
   const betOk = (bet, tc, unit) => bet >= betFor(tc - .5, unit) && bet <= betFor(tc + .5, unit); // half a point of slack for estimating
   const band = tc => tc >= 4 ? 'vhi' : tc >= 2 ? 'hi' : tc <= -3 ? 'vlo' : tc <= -1 ? 'lo' : 'mid';
   // Records from when the buy-in was $5,000 keep their winnings on top of the new one.
-  const rebase = s => { if (!s.buy) { s.buy = BUYIN; if (s.bal > 3000) s.bal -= 3000; } return s; };
+  const rebase = s => { if (s.buy === 2000) s.bal += BUYIN - 2000; s.buy = BUYIN; return s; };
   const blank = set => ({ v: 1, rev: 0, seen: {}, set: { ...SETTINGS, ...set }, bal: BUYIN, buy: BUYIN, cells: {}, days: {},
     line: [0], step: 1, log: [], chk: { n: 0, rc: 0, tray: 0, tc: 0, close: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
   // Every change is an event, so progress made offline can be replayed on top of the saved copy.
@@ -240,7 +240,7 @@ const BJ = (() => {
     for (const k of ['chk', 'drill', 'aud']) b[k] = nums(r[k], b[k]);
     if (Array.isArray(r.line) && r.line.length && r.line.every(Number.isFinite)) b.line = r.line.slice(-240);
     if (Array.isArray(r.log)) b.log = r.log.filter(x => Array.isArray(x) && x.length > 4 && x.length < 12 && x.every(Number.isFinite)).slice(-5000);
-    b.bal = num(r.bal, BUYIN); b.buy = r.buy === BUYIN ? BUYIN : 0; rebase(b); b.step = Math.max(1, num(r.step, 1)); b.total = num(r.total); b.run = num(r.run);
+    b.bal = num(r.bal, BUYIN); b.buy = num(r.buy); rebase(b); b.step = Math.max(1, num(r.step, 1)); b.total = num(r.total); b.run = num(r.run);
     return b;
   }
   const misses = c => (c.re.match(/0/g) || []).length;

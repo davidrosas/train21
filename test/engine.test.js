@@ -140,7 +140,7 @@ test('results can be reset without losing the mistakes list', () => {
   const s = B.blank({ h17: true }), d = '2026-01-02'; B.apply(s, { t: 'dec', d, key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'chk', rc: 1 });
   for (const day of [d, '2026-01-03']) B.apply(s, { t: 'hand', d: day, net: -25, nets: [-25], tc: 1, aud: [5, 2, 0, 0] });
   const cells = JSON.stringify(s.cells), chk = JSON.stringify(s.chk); B.apply(s, { t: 'reset', only: 'money' });
-  assert.equal(s.bal, 2000); assert.deepEqual([s.line, s.log, s.total, s.run, s.aud.c], [[0], [], 0, 0, 0]);
+  assert.equal(s.bal, 5000); assert.deepEqual([s.line, s.log, s.total, s.run, s.aud.c], [[0], [], 0, 0, 0]);
   assert.deepEqual(s.days, { [d]: { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: 1, x: 1 } });
   assert.equal(JSON.stringify(s.cells), cells); assert.equal(JSON.stringify(s.chk), chk); assert.equal(s.set.h17, true);
   B.apply(s, { t: 'hand', d, net: 25, nets: [25], tc: 1, aud: [5, 2, 0, 0] }); assert.equal(s.log.length, 1); assert.deepEqual(s.line, [0, 25]);
@@ -158,5 +158,7 @@ test('bets step up with the true count, with slack for estimating', () => {
   assert.ok(B.betOk(20, 1.6, 10) && B.betOk(10, 1.6, 10) && !B.betOk(10, 2.6, 10) && !B.betOk(25, 0, 10) && !B.betOk(200, 9, 10));
   assert.deepEqual([4, 2, 1.9, -0.9, -1, -3].map(B.band), ['vhi', 'hi', 'mid', 'mid', 'lo', 'vlo']);
   const s = B.blank(); B.apply(s, { t: 'hand', d: '2026-01-02', net: 25, nets: [25], tc: 2, bet: 25, right: true, bad: true, aud: [4, 0, 0, 0] }); assert.equal(s.log[0][2], 103);
-  assert.equal(B.rebase({ bal: 4987.5 }).bal, 1987.5); assert.equal(B.rebase({ bal: 4987.5, buy: 2000 }).bal, 4987.5); const old = B.blank(); delete old.buy; old.bal = 5100; assert.equal(B.unpack(B.pack(old)).bal, 2100); assert.equal(B.unpack(B.pack(s)).bal, 2025);
+  // records from the short time the app started at $2,000 move up once; all others stay as they are
+  assert.equal(B.rebase({ bal: 4987.5 }).bal, 4987.5); assert.equal(B.rebase({ bal: 1720, buy: 2000 }).bal, 4720); assert.equal(B.rebase(B.rebase({ bal: 1720, buy: 2000 })).bal, 4720);
+  const old = B.blank(); old.buy = 2000; old.bal = 1720; assert.equal(B.unpack(B.pack(old)).bal, 4720); assert.equal(B.unpack(B.pack(s)).bal, 5025);
 });

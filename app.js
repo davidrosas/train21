@@ -308,7 +308,7 @@ function viewResults() {
   ${betBox(timed)}
   <section><h2>Is the deal fair?</h2><p class="dim">Each shoe is ${dk} full decks, shuffled once by your device\u2019s secure random generator and dealt in order to the cut card. Here is what you\u2019ve been dealt against what the math expects.</p>
   <table><thead><tr><th>Table play only</th><th>Dealt</th><th>Expected</th><th>Verdict</th></tr></thead><tbody>${fair.map(([n, x, of, p]) => { const sd = Math.sqrt(p * (1 - p) / of), z = Math.abs(x / of - p) / sd; return `<tr><td>${n}</td><td>${of ? (x / of * 100).toFixed(1) + '%' : '\u2013'}</td><td>${(p * 100).toFixed(1)}%</td><td>${of * p < 10 ? 'Too few yet' : z < 2 ? 'Normal' : z < 3 ? 'Unusual' : 'Very unusual'}</td></tr>`; }).join('')}</tbody></table></section>
-  ${resetBox('Reset results', 'Your graph and totals start over at zero and your bankroll goes back to $2,000. Your mistakes stay.', 'fresh')}`;
+  ${resetBox('Reset results', 'Your graph and totals start over at zero and your bankroll goes back to $5,000. Your mistakes stay.', 'fresh')}`;
 }
 function viewRecord() {
   const top = `<div class="duo">${seg('rv', [['money', 'Results'], ['miss', 'Mistakes']], U.rv)}</div>`;
