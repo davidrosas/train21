@@ -205,7 +205,10 @@ const BJ = (() => {
     else if (e.t === 'drill') { s.drill[e.k + 'N']++; if (e.ok) s.drill[e.k + 'Ok']++; }
     else if (e.t === 'set') s.set[e.k] = e.v;
     else if (e.t === 'chips') s.bal += e.v;
-    else if (e.t === 'reset') { const n = blank(s.set); n.rev = s.rev; n.seen = s.seen; Object.assign(s, n, { total: 0, run: 0 }); }
+    else if (e.t === 'reset' && e.only === 'money') { // results start over; mistakes, accuracy, count checks and settings stay
+      const n = blank(); for (const k of ['bal', 'line', 'step', 'log', 'aud']) s[k] = n[k]; s.total = s.run = 0;
+      for (const [d, x] of Object.entries(s.days)) if (x.n) s.days[d] = { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: x.n, x: x.x }; else delete s.days[d];
+    } else if (e.t === 'reset') { const n = blank(s.set); n.rev = s.rev; n.seen = s.seen; Object.assign(s, n, { total: 0, run: 0 }); }
     else if (e.t === 'load') Object.assign(s, e.s, { rev: s.rev, seen: s.seen });
     if (e.dev) s.seen[e.dev] = e.seq;
     return s;

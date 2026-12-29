@@ -135,3 +135,13 @@ test('a near miss on the count is one that barely moves the true count', () => {
   assert.ok(n.left(5, 5.7, 0) && !n.left(4, 5.7, 0) && !n.left(1, 2, 6) && !n.left(0, 1, 0));
   const s = B.blank(); delete s.chk.close; B.apply(s, { t: 'chk', rc: false, tray: true, tc: true, close: true }); assert.deepEqual(s.chk, { n: 1, rc: 0, tray: 1, tc: 1, close: 1 });
 });
+
+test('results can be reset without losing the mistakes list', () => {
+  const s = B.blank({ h17: true }), d = '2026-01-02'; B.apply(s, { t: 'dec', d, key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'chk', rc: 1 });
+  for (const day of [d, '2026-01-03']) B.apply(s, { t: 'hand', d: day, net: -25, nets: [-25], tc: 1, aud: [5, 2, 0, 0] });
+  const cells = JSON.stringify(s.cells), chk = JSON.stringify(s.chk); B.apply(s, { t: 'reset', only: 'money' });
+  assert.equal(s.bal, 5000); assert.deepEqual([s.line, s.log, s.total, s.run, s.aud.c], [[0], [], 0, 0, 0]);
+  assert.deepEqual(s.days, { [d]: { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: 1, x: 1 } });
+  assert.equal(JSON.stringify(s.cells), cells); assert.equal(JSON.stringify(s.chk), chk); assert.equal(s.set.h17, true);
+  B.apply(s, { t: 'hand', d, net: 25, nets: [25], tc: 1, aud: [5, 2, 0, 0] }); assert.equal(s.log.length, 1); assert.deepEqual(s.line, [0, 25]);
+});
