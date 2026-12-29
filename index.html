@@ -39,9 +39,6 @@ main{flex:1;overflow:auto;position:relative}
 .card+.card{margin-left:calc(var(--st,calc(var(--cw)*.28)) - var(--cw));transition:margin-left .25s}
 .card.r{color:var(--red)}
 .card svg{position:absolute;inset:0;width:100%;height:100%}
-.card.back,.turn>i{background:var(--red);border:calc(var(--cw)*.05) solid var(--card)}
-.card.back::after,.turn>i::after{content:"";position:absolute;inset:5%;border:2px solid #fbf7eecc;border-radius:4px;background:repeating-linear-gradient(45deg,#fbf7ee55 0 2px,#0000 2px 8px),repeating-linear-gradient(-45deg,#fbf7ee55 0 2px,#0000 2px 8px)}
-.turn>i{position:absolute;inset:0;border-radius:inherit;animation:turn .15s var(--d) both}@keyframes turn{to{opacity:0}}
 .in{animation:in .22s both cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translate(40vw,-12vh)}}
 .mid{display:grid;place-items:center;height:36px;color:var(--dim);font-size:15px;white-space:nowrap}
 .res{color:#fff;font-size:clamp(21px,4vw,27px);font-weight:750}.late{animation:fade .2s both}@keyframes fade{from{opacity:0}}

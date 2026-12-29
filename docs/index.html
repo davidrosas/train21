@@ -41,9 +41,6 @@ main{flex:1;overflow:auto;position:relative}
 .card+.card{margin-left:calc(var(--st,calc(var(--cw)*.28)) - var(--cw));transition:margin-left .25s}
 .card.r{color:var(--red)}
 .card svg{position:absolute;inset:0;width:100%;height:100%}
-.card.back,.turn>i{background:var(--red);border:calc(var(--cw)*.05) solid var(--card)}
-.card.back::after,.turn>i::after{content:"";position:absolute;inset:5%;border:2px solid #fbf7eecc;border-radius:4px;background:repeating-linear-gradient(45deg,#fbf7ee55 0 2px,#0000 2px 8px),repeating-linear-gradient(-45deg,#fbf7ee55 0 2px,#0000 2px 8px)}
-.turn>i{position:absolute;inset:0;border-radius:inherit;animation:turn .15s var(--d) both}@keyframes turn{to{opacity:0}}
 .in{animation:in .22s both cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translate(40vw,-12vh)}}
 .mid{display:grid;place-items:center;height:36px;color:var(--dim);font-size:15px;white-space:nowrap}
 .res{color:#fff;font-size:clamp(21px,4vw,27px);font-weight:750}.late{animation:fade .2s both}@keyframes fade{from{opacity:0}}
@@ -468,8 +465,10 @@ const L = 33, M = 50, Rr = 67, PIP = { 2: [[M, 26], [M, 114]], 3: [[M, 26], [M, 
 PIP[5] = [...PIP[4], [M, 70]]; PIP[6] = [...PIP[4], [L, 70], [Rr, 70]]; PIP[7] = [...PIP[6], [M, 48]]; PIP[8] = [...PIP[7], [M, 92]];
 const four = [26, 55, 85, 114].flatMap(y => [[L, y], [Rr, y]]); PIP[9] = [...four, [M, 70]]; PIP[10] = [...four, [M, 40], [M, 100]];
 const pip = (s, x, y, z, turn) => `<path d="${SUIT[s]}" transform="translate(${x} ${y})${turn ? ' rotate(180)' : ''} scale(${z / 100}) translate(-50 -50)"/>`;
+// One flat path, so the lattice looks the same however the browser lands it on the pixels.
+const BACK = `<rect x="5" y="5" width="90" height="130" rx="3" fill="#c9202a"/><path d="${(() => { let d = ''; for (let k = -70; k <= 110; k += 15) { const a = Math.max(12, 12 - k), b = Math.min(88, 128 - k); if (b > a) d += `M${a} ${a + k}L${b} ${b + k}M${100 - a} ${a + k}L${100 - b} ${b + k}`; } return d; })()}" stroke="#ef9a96" stroke-width="2.4" fill="none"/><rect x="11" y="11" width="78" height="118" rx="3" fill="none" stroke="#fbf7ee" stroke-width="2.4"/>`;
 function card(c, delay = null) {
-  if (c === null) return `<div class="card back ${delay != null ? 'in' : ''}" style="animation-delay:${delay ?? 0}ms" role="img" aria-label="Face-down card"></div>`;
+  if (c === null) return `<div class="card back ${delay != null ? 'in' : ''}" style="animation-delay:${delay ?? 0}ms" role="img" aria-label="Face-down card"><svg viewBox="0 0 100 140">${BACK}</svg></div>`;
   const r = c % 13, s = c / 13 | 0, n = NM[r], face = r > 9;
   const corner = `<text x="12.5" y="21" text-anchor="middle" font-size="${n === '10' ? 19 : 23}" font-weight="700" letter-spacing="${n === '10' ? -2 : 0}">${n}</text>` + pip(s, 12.5, 33, 15);
   const body = face ? `<rect x="25" y="13" width="50" height="114" rx="4" fill="${s % 2 ? '#f7dcd2' : '#d8e2ea'}" stroke="currentColor" stroke-width="1.5"/><path d="M33 48V30l9 8 8-13 8 13 9-8v18Z"/><text x="50" y="93" text-anchor="middle" font-size="46" font-weight="700" font-family="Georgia,serif">${n}</text>` + pip(s, 50, 111, 19)
@@ -521,7 +520,9 @@ function viewPlay() {
   const one = (c, id, dealer) => { ids.push(id); if (!shown.has(id)) { if (dealer) next += turn - gap; due[id] = next; next += gap; }
     const wait = due[id] - now; if (wait > 0 && c !== null) unseen += BJ.hilo(c);
     if (dealer && id[1] > 1 && wait > 10) { soon = Math.min(soon, wait); return ''; } // not on the table yet, and the row must not hint at it
-    const h = card(c, wait > -200 ? Math.round(wait) : null).replace('<div', `<div data-id="${G.tray}-${id}-${c}"`); return id === 'd1false' && due.d1true <= now ? h.replace(' in"', ' turn"').replace('style="', `style="--d:${Math.round(wait)}ms;`).replace('</svg>', '</svg><i></i>') : h; }; // the hole card turns over in place
+    const turning = id === 'd1false' && due.d1true, tag = (h, k) => h.replace('<div', `<div data-id="${G.tray}-${k}"`);
+    if (turning && wait > 10) { soon = Math.min(soon, wait); const w = due.d1true - now; return tag(card(null, w > -200 ? Math.round(w) : null), 'd1true-null'); } // the hole card isn't touched until it turns over
+    return tag(card(c, wait > -200 && !turning ? Math.round(wait) : null), `${id}-${c}`); };
   const hv = G.hands.map(() => []); let dv = [];
   const first = G.hands.length === 1 && !shown.size; // opening deal goes round the table
   const dc = i => dv[i] = one(G.hole && i === 1 ? null : G.dealer[i], `d${i}${i === 1 ? G.hole : ''}`, done && i > 0), pc = (h, i) => hv[h][i] = one(G.hands[h].c[i], `${G.hands[h].c[i]}-${h}-${i}`);
@@ -530,7 +531,7 @@ function viewPlay() {
   shown = new Set(ids); rest = Math.max(0, ...ids.map(id => due[id] ? due[id] - now + 220 : 0));
   clearTimeout(landed); if (rest && (done || U.show)) landed = setTimeout(() => { if (U.tab === 'play') draw(); }, Math.min(soon, rest + 20));
   const late = x => rest && done ? `<span class="late" style="animation-delay:${Math.round(rest)}ms">${x}</span>` : x;
-  const tot = c => { const t = total(c); return (t.soft && t.t < 21 && !done ? 'soft ' : '') + t.t + (t.t > 21 ? ' Bust' : ''); };
+  const tot = c => { const t = total(c); return (t.soft && t.t < 21 && !done ? 'soft ' : '') + t.t + (t.t > 21 ? ' Bust' : t.t === 21 && c.length === 2 && (c === G.dealer || G.hands.length === 1) ? ' Blackjack' : ''); };
   // Your total runs as you play, dimmed until the hand is finished. It waits only for the opening cards to land.
   const mine = (h, j) => { const w = h.c.length === 2 ? due[`${h.c[1]}-${j}-1`] - now + 220 : 0; return `<b class="${done || j < G.cur ? '' : 'run'} ${w > 0 ? 'late' : ''}" ${w > 0 ? `style="animation-delay:${Math.round(w)}ms"` : ''}>${tot(h.c)}</b>`; };
   const hands = G.hands.map((h, j) => {
