@@ -13,14 +13,17 @@ let S = LS.get('S') || BJ.blank(), pend = LS.get('pend') || [], dev = LS.get('de
 S.set = { ...BJ.SETTINGS, ...S.set };
 if (!dev) LS.set('dev', dev = 'd' + BJ.rand(1e9));
 let seq = Math.max(S.seen[dev] || 0, 0, ...pend.map(e => e.seq));
-function rec(e) { e = { ...e, dev, seq: ++seq }; BJ.apply(S, e); pend.push(e); keep(); clearTimeout(rec.t); rec.t = setTimeout(flush, 1500); }
+function rec(e) { e = { ...e, dev, seq: ++seq }; BJ.apply(S, e); pend.push(e); keep(); later(); }
+// Uploads are batched to save data: at most one a minute, plus one on leaving the page. This browser always has the latest.
+let timer = 0;
+function later(ms = 60000) { timer ||= setTimeout(() => { timer = 0; flush(); }, ms); }
 function keep() { LS.set('S', S); LS.set('pend', pend); }
 async function flush() {
   if (!ready || busy || !pend.length) return; busy = true;
   const upto = seq, out = JSON.parse(JSON.stringify(S)); out.rev = (S.rev || 0) + 1;
   try { await ref.set(out); S.rev = Math.max(S.rev, out.rev); pend = pend.filter(e => e.seq > upto); cloud = 'ok'; keep(); }
-  catch { cloud = 'err'; setTimeout(flush, 20000); }
-  busy = false; if (pend.length && cloud === 'ok') setTimeout(flush, 1500);
+  catch { cloud = 'err'; }
+  busy = false; if (pend.length) later();
 }
 async function connect() {
   try {
@@ -37,7 +40,7 @@ async function connect() {
     }, () => { cloud = 'err'; });
   } catch { cloud = 'local'; if (U.tab === 'rules') draw(); }
 }
-addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
 // ---------- screen state ----------
 let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', sel: null, dr: 'hands', ...LS.get('U') };
@@ -287,8 +290,10 @@ document.addEventListener('keydown', e => {
   }
 });
 const sized = new ResizeObserver(() => { fit(); line(); }); sized.observe(main);
-function start(d) { if (d?.G && !LS.get('G')) { G = d.G; Object.assign(U, d.U); } G.hands.forEach((h, j) => h.c.forEach((c, i) => shown.add(`${c}-${j}-${i}`))); G.dealer.forEach((_, i) => shown.add(`d${i}${i === 1 ? G.hole : ''}`)); draw(); }
+function start(d) { if (d?.G && !kept) { G = d.G; Object.assign(U, d.U); } G.hands.forEach((h, j) => h.c.forEach((c, i) => shown.add(`${c}-${j}-${i}`))); G.dealer.forEach((_, i) => shown.add(`d${i}${i === 1 ? G.hole : ''}`)); draw(); }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ G, U }));
-if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+const kept = LS.get('G');
+start(hot?.data); // draw now, wait for nothing
+if (hot?.ready && !kept) hot.ready(d => { if (d?.G) { G = d.G; Object.assign(U, d.U); shown = new Set(); draw(); } });
 if (window.claude?.use) connect(); else cloud = 'local';
 }
