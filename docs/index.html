@@ -22,7 +22,7 @@ main{flex:1;overflow:auto;position:relative}
 .thumb{width:clamp(94px,17vw,124px);min-height:0;background:var(--rail);padding:8px 6px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
 .util,.todo{display:flex;flex-direction:column;gap:7px;text-align:center}.todo{justify-content:flex-end}
 .thumb .alt{min-height:42px;padding:2px;font-size:14px;line-height:1.15}.thumb .go{min-height:58px;padding:0 2px;line-height:1.15}.thumb .deal{min-height:76px;font-size:19px}
-.chips{display:grid;grid-template-columns:1fr 1fr;gap:7px 4px;justify-items:center;padding-bottom:3px}.thumb .bet{min-height:52px;flex-direction:column;gap:0;font-size:13px;line-height:1.15}.thumb .bet b{font-size:22px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:7px 4px;justify-items:center;padding-bottom:3px}
 .traybox{min-height:0;background:var(--deep);padding:8px 7px 10px;display:flex;flex-direction:column;gap:7px;text-align:center}
 .tray{flex:1;position:relative;border:3px solid #7fa3b6;border-top:0;border-radius:0 0 7px 7px;background:linear-gradient(90deg,#1a5272,#0f3f5a);margin-top:10px}
 .stack{position:absolute;left:3px;right:3px;bottom:0;background:repeating-linear-gradient(#efe8d8 0 1px,#c9bfa9 1px 2px,#f7f1e3 2px 3px);transition:height .35s}
@@ -34,7 +34,7 @@ main{flex:1;overflow:auto;position:relative}
 .play{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);padding:6px;overflow:hidden;--cw:90px}
 .seat{position:relative;display:grid;place-items:center;align-content:center;min-height:0}.who{height:26px;line-height:26px;font-size:15px;color:var(--dim);white-space:nowrap}.who b{color:#fff;font-size:20px;margin-left:6px}.who b:empty{display:none}.who b.run,.hand b.run{color:#c9dde7;font-weight:600}.hand span b{font-size:18px;color:#fff}
 .hands{align-content:center;display:grid;gap:4px 8px;justify-content:center;justify-items:center}
-.hand{display:flex;flex-direction:column;align-items:center;border-radius:10px;font-size:14px;line-height:20px}.multi .hand{padding:4px 5px 0}
+.hand>span{white-space:nowrap}.hand{display:flex;flex-direction:column;align-items:center;border-radius:10px;font-size:14px;line-height:20px}.multi .hand{padding:4px 5px 0}
 .hand.on{background:#ffffff1f;box-shadow:0 0 0 2px #fff}
 .cards{display:flex}
 .card{width:var(--cw);aspect-ratio:5/7;background:var(--card);border-radius:calc(var(--cw)*.07);position:relative;color:#15181b;box-shadow:-1px 1px 4px #0006;flex:none;font-size:var(--cw)}
@@ -42,11 +42,13 @@ main{flex:1;overflow:auto;position:relative}
 .card.r{color:var(--red)}
 .card svg{position:absolute;inset:0;width:100%;height:100%}
 .in{animation:in .22s both cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translate(40vw,-12vh)}}
-.mid{display:grid;place-items:center;height:36px;color:var(--dim);font-size:15px;white-space:nowrap}
-.res{color:#fff;font-size:clamp(21px,4vw,27px);font-weight:750}.late{animation:fade .2s both}@keyframes fade{from{opacity:0}}
+.felt{container-type:inline-size}@container (max-width:240px){.mid:has(.res) .bet{display:none}}
+.mid>span{display:flex;align-items:center;justify-content:center;gap:8px}.mid{display:grid;place-items:center;height:36px;color:var(--dim);font-size:15px;white-space:nowrap}
+.res{line-height:1.2;color:#fff;font-size:clamp(21px,4vw,27px);font-weight:750}.late{animation:fade .2s both}@keyframes fade{from{opacity:0}}
 .hurry{color:#ffd166;font-size:clamp(17px,3.4vw,23px);font-weight:750;line-height:1.05;display:block;white-space:normal;text-align:center;animation:hurry .7s 4 both}@keyframes hurry{50%{opacity:.15}}
 .bar{background:var(--rail);padding:10px;display:flex;flex-direction:column;gap:9px}
-.bet{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid #5d8ba3;border-radius:8px;color:var(--dim)}.bet b{color:#fff;font-size:24px;font-variant-numeric:tabular-nums}
+.bet{display:inline-flex;align-items:center;gap:8px}.bet b{color:#fff;font-size:22px;font-variant-numeric:tabular-nums}
+.pile{display:inline-flex}.pile i{width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:4px dashed #fffc;background:var(--c);box-shadow:0 0 0 1px #0a2433,-1px 2px 4px #0007;flex:none}.pile i+i{margin-left:-22px}
 .row{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 .acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
 .go{background:var(--card);color:var(--dark);font-weight:700;min-height:54px;padding:0 10px}.go:active{background:#dcd4c2}.go:disabled{opacity:.28;cursor:default}
@@ -474,6 +476,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 
 // ---------- screen state ----------
 let G = LS.get('G'), U = { tab: 'play', bet: 10, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', rv: 'miss', f: { p: 'any', c: 'any' }, sel: null, dr: 'hands', ...LS.get('U') };
+U.bet = Math.min(U.bet, BJ.ladder(S.set.unit).at(-1)); // the chips stop at your top bet
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
@@ -536,6 +539,12 @@ function same(o, n) {
   for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
   kids(o, n);
 }
+// Chips come in 1, 2 and 4 times the table minimum. The bet sits on the table as a small stack, biggest chips first.
+const CHIPS = [[4, '#1d7a4a'], [2, '#b3222a'], [1, '#2f6f8c']];
+function spot(amt, bare) {
+  let left = amt; const d = []; for (const [m, c] of CHIPS) for (const v = m * S.set.unit; left >= v; left -= v) d.push(c); if (!d.length) d.push(CHIPS[2][1]);
+  return `<span class="bet" role="img" aria-label="Your bet: ${usd(amt)}"><span class="pile">${d.slice(0, 4).map(c => `<i style="--c:${c}"></i>`).join('')}</span>${bare ? '' : `<b>${usd(amt)}</b>`}</span>`;
+}
 function viewPlay() {
   const phase = G.phase, q = U.quiz, done = phase === 'done', live = phase === 'play' || phase === 'ins', set = S.set;
   // Each new card gets a landing time, kept across redraws, so nothing jumps ahead of the dealer.
@@ -559,9 +568,9 @@ function viewPlay() {
   // Your total runs as you play, dimmed until the hand is finished. It waits only for the opening cards to land.
   const mine = (h, j) => { const w = h.c.length === 2 ? due[`${h.c[1]}-${j}-1`] - now + 220 : 0; return `<b class="${done || j < G.cur ? '' : 'run'} ${w > 0 ? 'late' : ''}" ${w > 0 ? `style="animation-delay:${Math.round(w)}ms"` : ''}>${tot(h.c)}</b>`; };
   const hands = G.hands.map((h, j) => {
-    const end = done ? late(`${h.net > 0 ? 'won' : h.net < 0 ? 'lost' : 'push'} ${h.net ? usd(Math.abs(h.net)) : ''}`) : '';
+    const end = done ? total(h.c).t > 21 ? '' : late(h.net ? (h.net > 0 ? '+' : '\u2212') + usd(Math.abs(h.net)) : 'push') : '';
     if (G.hands.length === 1) return `<div class="hand"><div class="cards">${hv[j].join('')}</div></div>`;
-    return `<div class="hand ${phase === 'play' && G.hands.length > 1 && j === G.cur ? 'on' : ''}"><span>${mine(h, j)} ${h.dbl ? 'doubled ' : ''}${end}</span><div class="cards">${hv[j].join('')}</div></div>`; }).join('');
+    return `<div class="hand ${phase === 'play' && G.hands.length > 1 && j === G.cur ? 'on' : ''}"><span>${mine(h, j)} ${h.dbl && !done ? '2\u00d7' : ''}${end}</span><div class="cards">${hv[j].join('')}</div></div>`; }).join('');
   // A reminder when a decision drags on. The clock starts once the cards are down, and stops for a pop-up or count check.
   const turnKey = live && !q && !U.sheet ? [G.pos, G.cur, phase].join() : '', nag = set.nag ?? BJ.SETTINGS.nag;
   if (hurry.key !== turnKey) { clearTimeout(hurry.t); hurry = { key: turnKey }; if (turnKey && nag) hurry.t = setTimeout(() => { hurry.on = true; if (U.tab === 'play') draw(); }, rest + nag * 1000); }
@@ -575,12 +584,15 @@ function viewPlay() {
   if (phase === 'ins') todo = '<button class="go" data-a="act" data-v="I">Insurance</button><button class="go" data-a="act" data-v="N">No insurance</button>';
   else if (phase === 'play') todo = acts('act', BJ.legal(G));
   else if (done && !cleared()) todo = rest ? '' : '<button class="go deal" data-a="sweep">Clear cards</button>'; // nothing to press while the dealer is still drawing
-  else todo = `<div class="chips">${[[1, '#2f6f8c'], [2, '#b3222a'], [4, '#1d7a4a']].map(([m, c]) => [m * S.set.unit, c]).map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><div class="bet">Bet <b>${usd(U.bet)}</b></div><button class="go deal" data-a="deal">Deal</button>`;
-  if (live) todo = `<small>Bet ${usd(G.hands.reduce((a, h) => a + h.bet, 0))}</small><button class="alt" data-a="hint">Hint</button>` + todo;
+  else todo = `<div class="chips">${[...CHIPS].reverse().map(([m, c]) => [m * S.set.unit, c]).map(([v, c]) => `<button class="chip" style="--c:${c}" data-a="chip" data-v="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('')}<button class="chip clr" data-a="clear">Clear</button></div><button class="go deal" data-a="deal">Deal</button>`;
+  if (live) todo = `<button class="alt" data-a="hint">Hint</button>` + todo;
+  // In the spot above your cards: the bet you are building, then the one riding on the hand. A count check comes before the next bet.
+  const hurryT = hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '', betting = !live && (gone || !G.hands.length);
+  const mid = betting && !q ? (U.bet ? spot(U.bet) : 'Place your bet') : betting ? res || '' : spot(G.hands.reduce((a, h) => a + h.bet, 0), !!(res || hurryT)) + (res || hurryT);
   const util = `<button class="alt" data-a="leave">Leave table</button><button class="alt" data-a="quiz">Quiz me</button><button class="alt" data-a="count" aria-pressed="${U.show}">${U.show ? `RC ${sg(k.rc - unseen)}<br>TC ${sg(Math.round((k.rc - unseen) / k.left * 10) / 10)}` : 'Count'}</button>`;
   paint(`<div class="table"><aside class="traybox"><button class="alt flip" data-a="flip" aria-label="Move the buttons to the ${U.left ? 'right' : 'left'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4"/></svg>Flip</button>${tray(G.tray, G.decks, mode)}<div class="read">${mode === 'num' ? `<b>${frac(k.tray)}</b>${k.tray === 1 ? 'deck' : 'decks'} out` : 'Discards'}</div></aside>
   <section class="felt"><div class="play"><div class="seat"><div class="cards" id="dc">${gone ? '' : dv.join('')}</div>${gone || !G.hands.length ? '' : `<div class="who">Dealer<b>${late(dealT)}</b></div>`}</div>
-  <div class="mid"><span>${res || (hurry.on ? '<span class="hurry" role="status">Time to decide</span>' : '') || (G.hands.length ? '' : 'Place your bet')}</span></div>
+  <div class="mid"><span>${mid}</span></div>
   <div class="seat">${lone && !gone ? `<div class="who">You${youT}</div>` : ''}<div class="hands ${G.hands.length > 1 ? 'multi' : ''}" id="pc">${gone ? '' : hands}</div></div></div></section>${q ? `<div class="bar">${quizBar(q)}</div>` : thumb(util, todo)}</div>` + (q?.done && U.replay ? replay(q) : sheet()));
 }
 // Card size depends only on the space and the number of hands, never on how many cards are out,
@@ -827,7 +839,7 @@ const ON = {
   flip: () => { U.left = !U.left; },
   tab: v => { U.tab = v; U.sure = false; U.why = null; U.pick = null; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
   betkeep: () => { U.sheet = null; deal(true); }, betfix: () => { U.bet = U.sheet.to; U.sheet = null; deal(true); },
-  act: choose, deal: () => deal(), sweep: clearTable, chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; U.right = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
+  act: choose, deal: () => deal(), sweep: clearTable, chip: v => { const top = BJ.ladder(S.set.unit).at(-1), n = U.bet + +v; U.bet = Math.min(n, top); if (n > top) toast(`${usd(top)} is your top bet.`); }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; U.right = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
   why: () => { const x = U.sheet; if (x.key[0] === 'i') { x.why = true; return; } U.sheet = null; showMe(x.key, x.want, 'play'); }, dwhy: () => showMe(D.fb.key, D.fb.act, 'drill'),
   ch: v => { U.ch = v; }, sq: v => { U.pick = v; if (U.why) U.why = null; }, unwhy: () => { U.tab = U.why.from; U.why = null; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
