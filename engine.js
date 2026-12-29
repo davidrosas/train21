@@ -181,7 +181,7 @@ const BJ = (() => {
   }
 
   // ---------- record ----------
-  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, totals: false, grab: 0 };
+  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, totals: false, grab: 0, pace: 'normal', nag: 10 };
   const blank = set => ({ v: 1, rev: 0, seen: {}, set: { ...SETTINGS, ...set }, bal: 5000, cells: {}, days: {},
     line: [0], step: 1, chk: { n: 0, rc: 0, tray: 0, tc: 0, close: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
   // Every change is an event, so progress made offline can be replayed on top of the saved copy.
