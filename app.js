@@ -11,7 +11,7 @@ const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '\u2013';
 
 // ---------- saving ----------
 let S = LS.get('S') || BJ.blank(), pend = LS.get('pend') || [], dev = LS.get('dev'), ref = null, ready = false, busy = false, cloud = 'wait';
-S.set = { ...BJ.SETTINGS, ...S.set };
+S.set = { ...BJ.SETTINGS, ...S.set, ...window.T21_SET }; BJ.rebase(S);
 if (!dev) LS.set('dev', dev = 'd' + BJ.rand(1e9));
 let seq = Math.max(S.seen[dev] || 0, 0, ...pend.map(e => e.seq));
 function rec(e) { e = { ...e, dev, seq: ++seq }; BJ.apply(S, e); pend.push(e); keep(); later(); }
@@ -35,7 +35,7 @@ async function connect() {
       if (sn.metadata?.fromCache) return;
       const r = sn.exists ? JSON.parse(JSON.stringify(sn.data())) : null;
       // Newer copy elsewhere: take it, then replay whatever it has not seen from this device.
-      if (r && r.rev > S.rev) { const had = r.seen?.[dev] || 0; r.set = { ...BJ.SETTINGS, ...r.set }; S = r; pend = pend.filter(e => e.seq > had); pend.forEach(e => BJ.apply(S, e)); seq = Math.max(seq, had); keep(); draw(); }
+      if (r && r.rev > S.rev) { const had = r.seen?.[dev] || 0; r.set = { ...BJ.SETTINGS, ...r.set }; S = BJ.rebase(r); pend = pend.filter(e => e.seq > had); pend.forEach(e => BJ.apply(S, e)); seq = Math.max(seq, had); keep(); draw(); }
       if (!ready) { ready = true; cloud = 'ok'; if (U.tab === 'rules') draw(); }
       flush();
     }, () => { cloud = 'err'; });
@@ -44,7 +44,7 @@ async function connect() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 
 // ---------- screen state ----------
-let G = LS.get('G'), U = { tab: 'play', bet: 25, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', rv: 'miss', f: { p: 'any', c: 'any' }, sel: null, dr: 'hands', ...LS.get('U') };
+let G = LS.get('G'), U = { tab: 'play', bet: 10, chips: [], show: false, sheet: null, quiz: null, since: 0, judged: false, note: '', scope: 'today', rv: 'miss', f: { p: 'any', c: 'any' }, sel: null, dr: 'hands', ...LS.get('U') };
 if (U.quiz && !(U.quiz.left % 1 === 0 && U.quiz.k.left % 1 === 0)) U.quiz = null; // a check left open in an older version
 let shown = new Set(), D = null, T = null, C = { st: 'idle', n: 20, ms: 700, by: 1 }, toastT;
 if (!G || !G.shoe) G = BJ.table(S.set);
@@ -172,6 +172,7 @@ function fit() {
 }
 function sheet() {
   const s = U.sheet; if (!s) return '';
+  if (s.bet) { const t = `${usd(s.bet)} is too ${s.bet < s.to ? 'small' : 'big'}`; return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${t}"><div><h2>${t}</h2><p>The true count is ${sg(Math.round(s.tc * 10) / 10)}, so the right bet is ${usd(s.to)}. This one goes on your record.</p><div class="row"><button class="alt" data-a="betkeep">Bet ${usd(s.bet)} anyway</button><button class="pri" data-a="betfix" id="back">Bet ${usd(s.to)}</button></div></div></div>`; }
   const what = s.key[0] === 'i' ? 'the insurance bet' : BJ.name(s.key).replace(/^(Hard|Pair|Soft)/, m => m.toLowerCase());
   const title = s.pick === '?' ? `${ACT[s.want]}` : s.why ? `The play is ${ACT[s.want].toLowerCase()}` : `${ACT[s.pick]}? Not the right play`;
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><div><h2>${title}</h2><p>${s.why ? BJ.rule(s.key, G.r) : `That's a mistake on ${what}. It's saved to your record.`}</p><div class="row">${s.why && (s.pick !== '?' || s.key[0] === 'i') ? '' : `<button class="alt" data-a="why">${s.why ? 'See the chart' : 'Show me'}</button>`}${s.pick !== '?' ? `<button class="alt" data-a="force">${ACT[s.pick]} anyway</button>` : ''}<button class="pri" data-a="back" id="back">Go back</button></div></div></div>`;
@@ -193,7 +194,7 @@ function choose(a) {
 function settle() {
   (G.past ||= []).push(seen()); // every hand of this shoe, for going back over a missed count
   const cs = G.shoe.slice(G.tray, G.pos);
-  rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), tc: G.tc0, bad: !!G.bad, aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
+  rec({ t: 'hand', d: today(), net: G.net, nets: G.hands.map(h => h.net), tc: G.tc0, bad: !!G.bad, right: !!G.right, bet: G.bet, aud: [cs.length, cs.filter(c => val(c) === 10).length, cs.filter(c => val(c) === 11).length, G.hands[0].bj ? 1 : 0] }); U.since++;
 }
 // Grade what is in view: every face-up card so far, and the tray as drawn. Asked for mid-hand, the hand waits.
 const seen = () => ({ d: G.dealer.filter((_, i) => !(G.hole && i === 1)), h: G.hands.map(h => [...h.c]) });
@@ -204,18 +205,25 @@ function replay(q) {
   const sum = cs => cs.reduce((a, c) => a + BJ.hilo(c), 0), net = r => sum(r.d) + sum(r.h.flat()), start = q.k.rc - rows.reduce((a, r) => a + net(r), 0), off = q.rc - q.k.rc;
   const chip = c => { const v = BJ.hilo(c), s = c / 13 | 0; return `<span class="mc ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}"><b class="${s % 2 ? 'r' : ''}">${NM[c % 13]}${'\u2660\u2665\u2663\u2666'[s]}\ufe0e</b><i>${sg(v)}</i></span>`; };
   const line = (n, cs) => `<div class="ln"><small>${n}</small><div>${cs.map(chip).join('')}</div></div>`, fit = rows.filter(r => net(r) === -off);
-  let run = start;
+  let run = start; const early = [];
+  if (!from && start) { // hands from before the app kept them: list every card since the shuffle, ten at a time
+    const known = rows.reduce((a, r) => a + r.d.length + r.h.flat().length, 0), old = G.shoe.slice(0, G.pos - (G.hole && mid() ? 1 : 0) - known);
+    if (sum(old) === start) { run = 0; for (let i = 0; i < old.length; i += 10) { const cs = old.slice(i, i + 10); run += sum(cs); early.push(`<section><div class="st"><span>Cards ${i + 1} to ${i + cs.length}: ${sg(sum(cs))}</span><span>count <b>${sg(run)}</b></span></div><div class="ln all"><div>${cs.map(chip).join('')}</div></div></section>`); } }
+  }
   return `<div class="sheet"><div class="replay" role="dialog" aria-modal="true" aria-label="Cards since your last count check"><div class="scroll"><h2>You said ${sg(q.rc)}. It was ${sg(q.k.rc)}.</h2><p>You were ${Math.abs(off)} too ${off > 0 ? 'high' : 'low'}.${fit.length === 1 && rows.length > 1 ? ` Skipping hand ${rows.indexOf(fit[0]) + 1} would do exactly that, so look there first.` : ''}</p>
-  <div class="st"><span>${!from ? (start ? 'Before these hands' : 'New shoe') : from.mid ? 'Before the hand you were last checked on' : 'Last count check'}</span><b>${sg(start)}</b></div>
-  ${rows.map((r, i) => { const n = net(r); run += n; return `<section><div class="st"><span>Hand ${i + 1}: ${sg(n)}</span><span>count <b>${sg(run)}</b></span></div>${line('Dealer', r.d)}${r.h.map(h => line('You', h)).join('')}</section>`; }).join('')}</div><button class="pri" data-a="unreplay">Got it</button></div></div>`;
+  <div class="st"><span>${!from ? (start && !early.length ? 'Before these hands' : 'New shoe') : from.mid ? 'Before the hand you were last checked on' : 'Last count check'}</span><b>${sg(early.length ? 0 : start)}</b></div>
+  ${early.join('')}  ${rows.map((r, i) => { const n = net(r); run += n; return `<section><div class="st"><span>Hand ${i + 1}: ${sg(n)}</span><span>count <b>${sg(run)}</b></span></div>${line('Dealer', r.d)}${r.h.map(h => line('You', h)).join('')}</section>`; }).join('')}</div><button class="pri" data-a="unreplay">Got it</button></div></div>`;
 }
 function ask(mine) { U.since = 0; U.quiz = { rc: 0, left: G.decks, tc: 0, mine, k: BJ.count(G) }; }
 function endQuiz() { const m = U.quiz.mine; U.quiz = null; U.replay = false; if (!m) shuffleIfDue(); }
-function deal() {
+function deal(keep) {
   if (U.bet < 5) return toast('Add chips to bet first.');
   const fresh = BJ.sweep(G, S.set); if (fresh) { U.since = 0; toast('New shoe. The count is back to 0.'); }
-  if (S.bal < U.bet) { rec({ t: 'chips', v: 5000 }); toast('You were short, so I added $5,000.'); }
-  shown = new Set(); U.judged = false; G.bad = false; G.tc0 = Math.round(BJ.count(G).tc * 10) / 10; BJ.deal(G, U.bet); if (G.phase === 'done') settle();
+  // As with plays, your first answer is the one that goes on the record.
+  const tc = BJ.count(G).tc, unit = S.set.unit, ok = BJ.betOk(U.bet, tc, unit); U.right ??= ok;
+  if (!ok && S.set.bets === 'before' && keep !== true) { U.sheet = { bet: U.bet, to: BJ.betFor(tc, unit), tc }; return; }
+  if (S.bal < U.bet) { rec({ t: 'chips', v: BJ.BUYIN }); toast(`You were short, so you bought in for another ${usd(BJ.BUYIN)}.`); }
+  shown = new Set(); U.judged = false; G.bad = false; G.right = U.right; U.right = null; G.tc0 = Math.round(tc * 10) / 10; BJ.deal(G, U.bet); if (G.phase === 'done') settle();
 }
 const STEPS = { rc: [5, 1], left: [1], tc: [5, 1] };
 const stepper = (k, label, v, f) => { const [b, s] = STEPS[k]; const bt = (d, t) => `<button data-a="step" data-k="${k}" data-v="${d}" aria-label="${label} ${t}">${t}</button>`;
@@ -270,29 +278,37 @@ const picks = c => Object.entries(c.picks).sort((a, b) => b[1] - a[1]).map(([p, 
 // ---------- results ----------
 const SPAN = { today: 1, week: 7, month: 30 };
 function pickRounds() { // the rounds that match the filters, and their totals
-  const f = U.f, day = Date.parse(today()) / 864e5, from = SPAN[U.scope] ? day - SPAN[U.scope] + 1 : -Infinity, plain = f.p === 'any' && f.c === 'any';
-  const log = (S.log || []).filter(([d, tc, bad]) => d >= from && (f.p === 'any' || !!bad === (f.p === 'bad')) && (f.c === 'any' || (tc >= 1 ? 'hi' : tc <= -1 ? 'lo' : 'mid') === f.c));
+  const f = U.f, day = Date.parse(today()) / 864e5, from = SPAN[U.scope] ? day - SPAN[U.scope] + 1 : -Infinity, plain = f.p === 'any' && f.c === 'any', timed = (S.log || []).filter(r => r[0] >= from);
+  const log = timed.filter(([, tc, fl]) => (f.p === 'any' || !!(fl & 1) === (f.p === 'bad')) && (f.c === 'any' || BJ.band(tc) === f.c));
   const all = { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0 };
   if (plain) for (const [d, x] of Object.entries(S.days)) { if (Date.parse(d) / 864e5 >= from) for (const k in all) all[k] += x[k]; }
   else for (const [, , , net, ...ns] of log) { all.net += net; for (const n of ns) { all.h++; all[n > 0 ? 'w' : n < 0 ? 'l' : 'p']++; if (n > 0) all.won += n; else all.lost -= n; } }
   let run = 0; const whole = plain && U.scope === 'all', v = whole ? [...S.line] : [0, ...log.map(r => run += r[3])];
-  return { all, v, step: whole ? S.step : 1, part: !whole && (S.total || 0) > (S.log || []).length };
+  return { all, timed, v, step: whole ? S.step : 1, part: !whole && (S.total || 0) > (S.log || []).length };
 }
 const resetBox = (name, what, act) => `<section class="reset">${U.sure ? `<h2>Are you sure?</h2><p class="dim">${what} You can\u2019t undo this.</p><button class="go" data-a="nowipe">Keep them</button><button class="alt" data-a="${act}">${name}</button>` : `<button class="alt" data-a="sure">${name}</button>`}</section>`;
+const BANDS = { vhi: ['Really high', '+4 or more'], hi: ['High', '+2 or +3'], mid: ['Neutral', 'around 0'], lo: ['Low', '\u22121 or less'], vlo: ['Really low', '\u22123 or less'] };
+const rightBet = k => { const l = BJ.ladder(S.set.unit); return k === 'vhi' ? `${usd(l[3])} to ${usd(l[5])}` : k === 'hi' ? `${usd(l[1])} to ${usd(l[2])}` : usd(l[0]); };
+function betBox(rounds) { // average bet at each level of the count, against what it should be
+  const by = {}; let n = 0, ok = 0; for (const [, tc, fl] of rounds) if (fl > 3) { const x = by[BJ.band(tc)] ||= [0, 0]; x[0]++; x[1] += fl >> 2; n++; if (fl & 2) ok++; }
+  return `<section><h2>Bet sizing</h2><p class="dim">${n ? `Your first bet was the right size ${pct(ok, n)} of the time, over ${fmt(n)} ${n === 1 ? 'round' : 'rounds'}.` : 'Your average bet at each count will show here once you deal a hand.'}</p>
+  <table class="bets"><thead><tr><th>True count</th><th>Right bet</th><th>Your average</th><th>Rounds</th></tr></thead><tbody>${Object.entries(BANDS).map(([k, [name, at]]) => `<tr><td>${name}<br><small>${at}</small></td><td>${rightBet(k)}</td><td><b>${by[k] ? usd(Math.round(by[k][1] / by[k][0])) : '\u2013'}</b></td><td>${by[k]?.[0] || 0}</td></tr>`).join('')}</tbody></table></section>`;
+}
 function viewResults() {
-  const { all, v, step, part } = pickRounds(), a = S.aud, dk = S.set.decks;
+  const { timed, all, v, step, part } = pickRounds(), a = S.aud, dk = S.set.decks;
   const nat = 2 * (4 * dk * 16 * dk) / (52 * dk * (52 * dk - 1)), fair = [['Ten-value cards', a.t, a.c, 16 / 52], ['Aces', a.a, a.c, 4 / 52], ['Your blackjacks', a.bj, a.r, nat]];
   return `<section class="money"><div class="four">${seg('scope', [['today', 'Today'], ['week', '7 days'], ['month', '30 days'], ['all', 'All time']], U.scope)}</div>
   <div class="hero"><b>${all.net > 0 ? '+' : ''}${usd(all.net)}</b><small id="tip"></small></div>
   ${v.length > 1 ? '<svg id="line" role="img" aria-label="Money won or lost, round by round"></svg>' : `<p class="none">${all.h ? 'The graph starts with your next hand.' : 'No hands match yet.'}</p>`}
   <h3>How you played</h3><div class="three">${seg('fp', [['any', 'All hands'], ['ok', 'No mistakes'], ['bad', 'With a mistake']], U.f.p)}</div>
-  <h3>True count when you bet</h3><div class="four">${seg('fc', [['any', 'Any'], ['hi', 'High'], ['mid', 'Even'], ['lo', 'Low']], U.f.c)}</div><small>High is +1 or more. Low is \u22121 or less.</small>
+  <h3>True count when you bet</h3><div class="three">${seg('fc', [['any', 'Any'], ...Object.entries(BANDS).map(([k, [n]]) => [k, n])], U.f.c)}</div><small>${U.f.c === 'any' ? 'Pick one to see only those hands.' : `${BANDS[U.f.c][0]} means ${BANDS[U.f.c][1]}.`}</small>
   ${part ? `<p class="dim">The graph and the filters only cover your last ${fmt(S.log?.length || 0)} rounds. Earlier ones were saved as totals.</p>` : ''}
   ${all.h ? `<div class="wl" aria-hidden="true"><i style="flex:${all.w};background:var(--card)"></i><i style="flex:${all.p};background:#6f94a7"></i><i style="flex:${all.l};background:var(--red)"></i></div><small>${fmt(all.h)} hands: won ${all.w} (${pct(all.w, all.h)}), pushed ${all.p} (${pct(all.p, all.h)}), lost ${all.l} (${pct(all.l, all.h)})</small>` : ''}
   <div class="stats"><div><b>${usd(all.won)}</b><small>won</small></div><div><b>${usd(all.lost)}</b><small>lost</small></div></div></section>
+  ${betBox(timed)}
   <section><h2>Is the deal fair?</h2><p class="dim">Each shoe is ${dk} full decks, shuffled once by your device\u2019s secure random generator and dealt in order to the cut card. Here is what you\u2019ve been dealt against what the math expects.</p>
   <table><thead><tr><th>Table play only</th><th>Dealt</th><th>Expected</th><th>Verdict</th></tr></thead><tbody>${fair.map(([n, x, of, p]) => { const sd = Math.sqrt(p * (1 - p) / of), z = Math.abs(x / of - p) / sd; return `<tr><td>${n}</td><td>${of ? (x / of * 100).toFixed(1) + '%' : '\u2013'}</td><td>${(p * 100).toFixed(1)}%</td><td>${of * p < 10 ? 'Too few yet' : z < 2 ? 'Normal' : z < 3 ? 'Unusual' : 'Very unusual'}</td></tr>`; }).join('')}</tbody></table></section>
-  ${resetBox('Reset results', 'Your graph and totals start over at zero and your bankroll goes back to $5,000. Your mistakes stay.', 'fresh')}`;
+  ${resetBox('Reset results', 'Your graph and totals start over at zero and your bankroll goes back to $2,000. Your mistakes stay.', 'fresh')}`;
 }
 function viewRecord() {
   const top = `<div class="duo">${seg('rv', [['money', 'Results'], ['miss', 'Mistakes']], U.rv)}</div>`;
@@ -316,10 +332,13 @@ function line() {
 }
 
 // ---------- charts ----------
-const KIND = { h: 'Hard', s: 'Soft', p: 'Pairs' };
+const KIND = { h: 'Hard', s: 'Soft', p: 'Pairs', b: 'Bets' };
 const MEAN = { H: 'Hit', S: 'Stand', P: 'Split', Dh: 'Double, or hit if you can\u2019t', Ds: 'Double, or stand if you can\u2019t', Rh: 'Surrender, or hit if you can\u2019t', Rs: 'Surrender, or stand if you can\u2019t', Rp: 'Surrender, or split if you can\u2019t' };
 // Opened from a mistake (U.why), the square in question blinks and the way back is one tap.
 function viewChart() {
+  if (U.ch === 'b') {
+    const l = BJ.ladder(S.set.unit); main.innerHTML = `<div class="chart"><div class="say"><b>What to bet at each true count</b><small>For a ${usd(l[0])} table. Change that under Rules.</small></div><div class="betlist">${[['+6 or more', 5], ['+5', 4], ['+4', 3], ['+3', 2], ['+2', 1], ['+1 or less', 0]].map(([t, i]) => `<div><span>${t}</span><i style="width:${l[i] / l[5] * 100}%"></i><b>${usd(l[i])}</b></div>`).join('')}<p>Round the true count down, so +2.7 is a +2. Below +2 the casino has the edge or it\u2019s about even, so bet the minimum. At really low counts, card counters bet the minimum or leave the table. Based on Blackjack Apprenticeship\u2019s 1 to 8 spread.</p></div><div class="bar"><div class="kinds">${seg('ch', Object.entries(KIND), 'b')}</div></div></div>`; return;
+  }
   const w = U.why, kd = U.ch || 'h', r = w?.from === 'play' ? G.r : S.set, at = w ? BJ.parse(w.key) : U.pick && BJ.parse(U.pick), on = at && at.k === kd ? at : null, seen = new Set();
   const cells = BJ.ROWS[kd].map(row => `<span class="${on?.row === row ? 'hit' : ''}">${kd === 'h' && row === 8 ? '5\u20138' : kd === 'h' && row === 18 ? '18+' : BJ.rowName(kd, row)}</span>` + BJ.UPS.map(u => { const c = BJ.code(kd, row, u, r), me = on?.row === row && on.up === u; seen.add(c);
     return `<button data-a="sq" data-v="${kd}${row}-${u}" class="c${c[0]} ${me ? 'me' : w && on && on.row !== row && on.up !== u ? 'far' : ''}" aria-label="${BJ.name(`${kd}${row}-${u}`)}: ${MEAN[c]}">${c}</button>`; }).join('')).join('');
@@ -341,6 +360,8 @@ function viewRules() {
   ${opt('pace', 'Dealing speed', '', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']])}
   ${opt('grab', 'Dealer picks up the cards', 'Counts from the dealer\u2019s last card. You bet once the cards are gone, and you can always clear them sooner.', [[0, 'When I tap'], [6, 'After 6 seconds'], [3, 'After 3 seconds']])}
   ${opt('every', 'Ask me the count', 'You can also press Quiz me at any point.', [[0, 'Never'], [2, 'Every 2 rounds'], [4, 'Every 4'], [8, 'Every 8']])}
+  ${opt('unit', 'Smallest bet at your table', 'Your right bets are worked out from this. See them under Charts, Bets.', [[5, '$5'], [10, '$10'], [15, '$15'], [25, '$25']])}
+  ${opt('bets', 'When your bet doesn\u2019t fit the count', 'Either way it goes on your record.', [['before', 'Tell me before the deal'], ['off', 'Just track it']])}
   ${opt('dev', 'Count-based plays', 'Grades you on the 18 plays that change with the true count, such as standing on 16 against 10, and offers insurance, which is right only at +3 or higher. Learn the chart first.', [[false, 'Off'], [true, 'On']])}</section>
   <section><h2>Table</h2><p class="dim">These defaults match the chart in your current app. Changes start with the next deal, and the chart follows them.</p>
   ${opt('decks', 'Decks', '', [[4, '4'], [6, '6'], [8, '8']])}${opt('cut', 'Decks left behind the cut card', '', [[1, '1'], [1.5, '1\u00bd'], [2, '2']])}
@@ -376,7 +397,8 @@ function draw() {
 const ON = {
   flip: () => { U.left = !U.left; },
   tab: v => { U.tab = v; U.sure = false; U.why = null; U.pick = null; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
-  act: choose, deal, sweep: clearTable, chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
+  betkeep: () => { U.sheet = null; deal(true); }, betfix: () => { U.bet = U.sheet.to; U.sheet = null; deal(true); },
+  act: choose, deal: () => deal(), sweep: clearTable, chip: v => { U.bet += +v; }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; U.right = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
   why: () => { const x = U.sheet; if (x.key[0] === 'i') { x.why = true; return; } U.sheet = null; showMe(x.key, x.want, 'play'); }, dwhy: () => showMe(D.fb.key, D.fb.act, 'drill'),
   ch: v => { U.ch = v; }, sq: v => { U.pick = v; if (U.why) U.why = null; }, unwhy: () => { U.tab = U.why.from; U.why = null; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
@@ -388,8 +410,8 @@ const ON = {
   cn: v => { C.n = +v; }, cms: v => { C.ms = +v; }, cby: v => { C.by = +v; }, cstop: () => { clearTimeout(C.t); C.st = 'idle'; },
   cgo: () => { C.cards = BJ.newShoe(1).slice(0, C.n); C.is = C.cards.reduce((a, c) => a + BJ.hilo(c), 0); C.i = 0; C.st = 'run'; C.t = setTimeout(tick, C.ms + 300); },
   cans: () => { C.st = 'res'; rec({ t: 'drill', k: 'cnt', ok: C.v === C.is }); },
-  cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, rv: v => { U.rv = v; U.sure = false; }, fresh: () => { U.sure = false; rec({ t: 'reset', only: 'money' }); toast('Results reset. Your mistakes are still here.'); }, freshm: () => { U.sure = false; U.sel = null; D = null; rec({ t: 'reset', only: 'miss' }); toast('Mistakes reset. Your results are still here.'); }, fp: v => { U.f.p = v; }, fc: v => { U.f.c = v; }, money: () => { ON.tab('record'); U.rv = 'money'; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
-  set: (v, k) => { rec({ t: 'set', k, v: JSON.parse(v) }); D = null; T = null; }, copy: () => { const t = BJ.pack(S), no = () => { U.code = t; draw(); $('#code').select(); toast('Select all of the text in the box and copy it.', 5000); };
+  cell: v => { U.sel = U.sel === v ? null : v; }, more: () => { U.more = !U.more; }, scope: v => { U.scope = v; }, rv: v => { U.rv = v; U.sure = false; }, fresh: () => { U.sure = false; U.bet = S.set.unit; rec({ t: 'reset', only: 'money' }); toast('Results reset. Your mistakes are still here.'); }, freshm: () => { U.sure = false; U.sel = null; D = null; rec({ t: 'reset', only: 'miss' }); toast('Mistakes reset. Your results are still here.'); }, fp: v => { U.f.p = v; }, fc: v => { U.f.c = v; }, money: () => { ON.tab('record'); U.rv = 'money'; }, fix: () => { U.tab = 'drill'; U.dr = 'hands'; U.weak = true; nextHand(); },
+  set: (v, k) => { if (k === 'unit') U.bet = +v; rec({ t: 'set', k, v: JSON.parse(v) }); D = null; T = null; }, copy: () => { const t = BJ.pack(S), no = () => { U.code = t; draw(); $('#code').select(); toast('Select all of the text in the box and copy it.', 5000); };
     try { navigator.clipboard.writeText(t).then(() => toast('Copied. Paste it into the other Train 21.', 4000), no); } catch { no(); } },
   load: () => { const s = BJ.unpack($('#code').value); if (!s) { U.code = ''; return toast('That isn\u2019t a Train 21 record. Copy it again and paste all of it.', 5000); }
     rec({ t: 'load', s }); U.code = ''; D = T = null; toast('Record loaded.'); }, sure: () => { U.sure = true; }, nowipe: () => { U.sure = false; }, wipe: () => { U.sure = false; rec({ t: 'reset' }); D = null; toast('Record erased.'); }

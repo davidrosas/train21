@@ -181,8 +181,17 @@ const BJ = (() => {
   }
 
   // ---------- record ----------
-  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, grab: 0, pace: 'normal', nag: 10 };
-  const blank = set => ({ v: 1, rev: 0, seen: {}, set: { ...SETTINGS, ...set }, bal: 5000, cells: {}, days: {},
+  const SETTINGS = { decks: 6, h17: false, das: true, ls: false, pay: 1.5, cut: 1.5, dev: false, warn: 'before', tray: 'num', every: 4, grab: 0, pace: 'normal', nag: 10, unit: 10, bets: 'before' };
+  const BUYIN = 2000;
+  // Bets by true count, in table minimums: Blackjack Apprenticeship's published 1 to 8 spread, 1 below +2, then +2 to +6.
+  // Their page gives +2, +4, +5 and +6; the 3 at +3 is the step between.
+  const ladder = unit => [1, 2, 3, 4, 6, 8].map(m => unit * m);
+  const betFor = (tc, unit) => ladder(unit)[Math.max(0, Math.min(5, Math.floor(tc) - 1))];
+  const betOk = (bet, tc, unit) => bet >= betFor(tc - .5, unit) && bet <= betFor(tc + .5, unit); // half a point of slack for estimating
+  const band = tc => tc >= 4 ? 'vhi' : tc >= 2 ? 'hi' : tc <= -3 ? 'vlo' : tc <= -1 ? 'lo' : 'mid';
+  // Records from when the buy-in was $5,000 keep their winnings on top of the new one.
+  const rebase = s => { if (!s.buy) { s.buy = BUYIN; if (s.bal > 3000) s.bal -= 3000; } return s; };
+  const blank = set => ({ v: 1, rev: 0, seen: {}, set: { ...SETTINGS, ...set }, bal: BUYIN, buy: BUYIN, cells: {}, days: {},
     line: [0], step: 1, log: [], chk: { n: 0, rc: 0, tray: 0, tc: 0, close: 0 }, drill: { trayN: 0, trayOk: 0, cntN: 0, cntOk: 0 }, aud: { c: 0, t: 0, a: 0, r: 0, bj: 0 } });
   // Every change is an event, so progress made offline can be replayed on top of the saved copy.
   function apply(s, e) {
@@ -196,7 +205,8 @@ const BJ = (() => {
       const d = day();
       for (const n of e.nets) { d.h++; d[n > 0 ? 'w' : n < 0 ? 'l' : 'p']++; if (n > 0) d.won += n; else d.lost -= n; }
       d.net += e.net; s.bal += e.net; s.total = (s.total || 0) + 1;
-      if (e.tc !== undefined) { (s.log ||= []).push([Date.parse(e.d) / 864e5, e.tc, e.bad ? 1 : 0, e.net, ...e.nets]); if (s.log.length > 5000) s.log.shift(); }
+      // Kept per round: day, true count, flags (1 wrong play, 2 right bet, plus 4 times the bet), net, then each hand's net.
+      if (e.tc !== undefined) { (s.log ||= []).push([Date.parse(e.d) / 864e5, e.tc, (e.bad ? 1 : 0) + (e.right ? 2 : 0) + 4 * (e.bet || 0), e.net, ...e.nets]); if (s.log.length > 5000) s.log.shift(); }
       if (s.total % s.step === 0) s.line.push(e.net + (s.run || 0));
       s.run = (s.run || 0) + e.net;
       if (s.line.length > 240) { s.line = s.line.filter((_, i) => i % 2 === 0); s.step *= 2; }
@@ -206,7 +216,7 @@ const BJ = (() => {
     else if (e.t === 'set') s.set[e.k] = e.v;
     else if (e.t === 'chips') s.bal += e.v;
     else if (e.t === 'reset' && e.only === 'money') { // results start over; mistakes, accuracy, count checks and settings stay
-      const n = blank(); for (const k of ['bal', 'line', 'step', 'log', 'aud']) s[k] = n[k]; s.total = s.run = 0;
+      const n = blank(); for (const k of ['bal', 'buy', 'line', 'step', 'log', 'aud']) s[k] = n[k]; s.total = s.run = 0;
       for (const [d, x] of Object.entries(s.days)) if (x.n) s.days[d] = { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: x.n, x: x.x }; else delete s.days[d];
     } else if (e.t === 'reset' && e.only === 'miss') { // the other half: results and bankroll stay
       const n = blank(); for (const k of ['cells', 'chk', 'drill']) s[k] = n[k];
@@ -230,7 +240,7 @@ const BJ = (() => {
     for (const k of ['chk', 'drill', 'aud']) b[k] = nums(r[k], b[k]);
     if (Array.isArray(r.line) && r.line.length && r.line.every(Number.isFinite)) b.line = r.line.slice(-240);
     if (Array.isArray(r.log)) b.log = r.log.filter(x => Array.isArray(x) && x.length > 4 && x.length < 12 && x.every(Number.isFinite)).slice(-5000);
-    b.bal = num(r.bal, 5000); b.step = Math.max(1, num(r.step, 1)); b.total = num(r.total); b.run = num(r.run);
+    b.bal = num(r.bal, BUYIN); b.buy = r.buy === BUYIN ? BUYIN : 0; rebase(b); b.step = Math.max(1, num(r.step, 1)); b.total = num(r.total); b.run = num(r.run);
     return b;
   }
   const misses = c => (c.re.match(/0/g) || []).length;
@@ -294,6 +304,6 @@ const BJ = (() => {
     'h12-5': 'Hit 12 against 5 below \u22122.', 'h12-6': `Hit 12 against 6 below ${r.h17 ? '\u22123' : '\u22121'}.` });
 
   return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, full, leftOk, near, cutReached,
-    SETTINGS, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
+    SETTINGS, BUYIN, ladder, betFor, betOk, band, rebase, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
 })();
 if (typeof module !== 'undefined') module.exports = BJ;

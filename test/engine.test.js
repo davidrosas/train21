@@ -140,7 +140,7 @@ test('results can be reset without losing the mistakes list', () => {
   const s = B.blank({ h17: true }), d = '2026-01-02'; B.apply(s, { t: 'dec', d, key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'chk', rc: 1 });
   for (const day of [d, '2026-01-03']) B.apply(s, { t: 'hand', d: day, net: -25, nets: [-25], tc: 1, aud: [5, 2, 0, 0] });
   const cells = JSON.stringify(s.cells), chk = JSON.stringify(s.chk); B.apply(s, { t: 'reset', only: 'money' });
-  assert.equal(s.bal, 5000); assert.deepEqual([s.line, s.log, s.total, s.run, s.aud.c], [[0], [], 0, 0, 0]);
+  assert.equal(s.bal, 2000); assert.deepEqual([s.line, s.log, s.total, s.run, s.aud.c], [[0], [], 0, 0, 0]);
   assert.deepEqual(s.days, { [d]: { h: 0, w: 0, l: 0, p: 0, net: 0, won: 0, lost: 0, n: 1, x: 1 } });
   assert.equal(JSON.stringify(s.cells), cells); assert.equal(JSON.stringify(s.chk), chk); assert.equal(s.set.h17, true);
   B.apply(s, { t: 'hand', d, net: 25, nets: [25], tc: 1, aud: [5, 2, 0, 0] }); assert.equal(s.log.length, 1); assert.deepEqual(s.line, [0, 25]);
@@ -150,4 +150,13 @@ test('mistakes can be reset without losing results', () => {
   const s = B.blank(), d = '2026-01-02'; B.apply(s, { t: 'dec', d, key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'dec', d: '2026-01-05', key: 's18-9', pick: 'S', want: 'H' }); B.apply(s, { t: 'chk', rc: 1 });
   B.apply(s, { t: 'hand', d, net: -25, nets: [-25], tc: 1, aud: [5, 2, 0, 0] }); const keep = JSON.stringify([s.bal, s.line, s.log, s.total, s.aud]); B.apply(s, { t: 'reset', only: 'miss' });
   assert.equal(JSON.stringify([s.bal, s.line, s.log, s.total, s.aud]), keep); assert.deepEqual(s.cells, {}); assert.equal(s.chk.n, 0); assert.deepEqual(Object.keys(s.days), [d]); assert.deepEqual([s.days[d].h, s.days[d].n, s.days[d].x], [1, 0, 0]);
+});
+
+test('bets step up with the true count, with slack for estimating', () => {
+  assert.deepEqual([-5, 0, 1.9, 2, 3.4, 4, 5, 6, 9].map(tc => B.betFor(tc, 10)), [10, 10, 10, 20, 30, 40, 60, 80, 80]);
+  for (const u of [5, 10, 15, 25]) { const l = B.ladder(u); assert.equal(l[0], u); l.forEach((x, i) => assert.ok(x % 5 === 0 && (!i || x > l[i - 1]))); }
+  assert.ok(B.betOk(20, 1.6, 10) && B.betOk(10, 1.6, 10) && !B.betOk(10, 2.6, 10) && !B.betOk(25, 0, 10) && !B.betOk(200, 9, 10));
+  assert.deepEqual([4, 2, 1.9, -0.9, -1, -3].map(B.band), ['vhi', 'hi', 'mid', 'mid', 'lo', 'vlo']);
+  const s = B.blank(); B.apply(s, { t: 'hand', d: '2026-01-02', net: 25, nets: [25], tc: 2, bet: 25, right: true, bad: true, aud: [4, 0, 0, 0] }); assert.equal(s.log[0][2], 103);
+  assert.equal(B.rebase({ bal: 4987.5 }).bal, 1987.5); assert.equal(B.rebase({ bal: 4987.5, buy: 2000 }).bal, 4987.5); const old = B.blank(); delete old.buy; old.bal = 5100; assert.equal(B.unpack(B.pack(old)).bal, 2100); assert.equal(B.unpack(B.pack(s)).bal, 2025);
 });
