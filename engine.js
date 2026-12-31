@@ -187,6 +187,13 @@ const BJ = (() => {
   // Their page gives +2, +4, +5 and +6; the 3 at +3 is the step between.
   const ladder = unit => [1, 2, 3, 4, 6, 8].map(m => unit * m);
   const betFor = (tc, unit) => ladder(unit)[Math.max(0, Math.min(5, Math.floor(tc) - 1))];
+  // What perfect play is worth, as a share of the bet: about -0.45% at a true count of 0 and +0.51% for each point, from
+  // 5 to 11 million dealt rounds per rule set, moved by the usual published amounts when the table rules differ.
+  const edge = (tc, r) => (-.45 + (r.h17 ? -.21 : 0) + (r.das ? 0 : -.14) + (r.ls ? .08 : 0) + (r.pay < 1.5 ? -1.38 : 0) + (r.dev ? .2 : 0) + (r.decks === 8 ? -.03 : r.decks === 4 ? .06 : 0) + .51 * Math.max(-7, Math.min(7, tc))) / 100;
+  const evOf = (tc, r) => betFor(tc, r.unit) * edge(tc, r); // average result of one round at this count with the right bet
+  // For each step of the bet ladder: the average count there, and its share of all rounds with 6 decks and 1 1/2 cut off.
+  const STEP = [[-.72, .839], [2.45, .071], [3.45, .04], [4.45, .023], [5.45, .013], [7, .014]];
+  const longRun = r => STEP.reduce((a, [tc, share]) => a + share * evOf(tc, r), 0);
   const betOk = (bet, tc, unit) => bet >= betFor(tc - .5, unit) && bet <= betFor(tc + .5, unit); // half a point of slack for estimating
   const band = tc => tc >= 4 ? 'vhi' : tc >= 2 ? 'hi' : tc <= -3 ? 'vlo' : tc <= -1 ? 'lo' : 'mid';
   // Records from when the buy-in was $5,000 keep their winnings on top of the new one.
@@ -304,6 +311,6 @@ const BJ = (() => {
     'h12-5': 'Hit 12 against 5 below \u22122.', 'h12-6': `Hit 12 against 6 below ${r.h17 ? '\u22123' : '\u22121'}.` });
 
   return { rand, newShoe, val, hilo, total, half, UPS, ROWS, code, resolve, ideal, table, sweep, deal, insure, legal, act, count, tcOk, full, leftOk, near, cutReached,
-    SETTINGS, BUYIN, ladder, betFor, betOk, band, rebase, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
+    SETTINGS, BUYIN, edge, evOf, STEP, longRun, ladder, betFor, betOk, band, rebase, blank, apply, pack, unpack, misses, weak, pickCell, cardsFor, ofVal, ACT, rowName, parse, name, rule, DEV };
 })();
 if (typeof module !== 'undefined') module.exports = BJ;

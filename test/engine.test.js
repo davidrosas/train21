@@ -162,3 +162,12 @@ test('bets step up with the true count, with slack for estimating', () => {
   assert.equal(B.rebase({ bal: 4987.5 }).bal, 4987.5); assert.equal(B.rebase({ bal: 1720, buy: 2000 }).bal, 4720); assert.equal(B.rebase(B.rebase({ bal: 1720, buy: 2000 })).bal, 4720);
   const old = B.blank(); old.buy = 2000; old.bal = 1720; assert.equal(B.unpack(B.pack(old)).bal, 4720); assert.equal(B.unpack(B.pack(s)).bal, 5025);
 });
+
+test('expected value follows the count, the bets and the table rules', () => {
+  const r = B.SETTINGS;
+  assert.ok(B.edge(0, r) < 0 && B.edge(1, r) > 0 && B.edge(2, r) > .005);
+  assert.equal(B.evOf(-3, r), 10 * B.edge(-3, r)); assert.equal(B.evOf(4.2, r), 40 * B.edge(4.2, r));
+  assert.ok(B.edge(0, { ...r, h17: true }) < B.edge(0, r) && B.edge(0, { ...r, pay: 1.2 }) < -.015);
+  assert.ok(Math.abs(B.STEP.reduce((a, [, p]) => a + p, 0) - 1) < 1e-9);
+  assert.ok(B.longRun(r) * 100 > 2 && B.longRun(r) * 100 < 4.5, 'matches the 2.7 to 3.5 dollars per 100 hands found by dealing 11.6 million rounds');
+});
