@@ -113,6 +113,7 @@ textarea{width:100%;font:16px ui-monospace,monospace;color:var(--ink);background
 .lefty .thumb{order:-1}.lefty .traybox{order:1}.lefty .table{grid-template-columns:auto minmax(0,1fr) clamp(56px,11vw,92px)}.lefty .table>.bar{order:2}.lefty .dhand{grid-template-columns:auto minmax(0,1fr)}
 .lefty .table:not(:has(.thumb)){grid-template-columns:minmax(0,1fr) clamp(56px,11vw,92px)}
 .lefty .sheet{place-items:end start}.lefty .sheet .row{align-items:flex-start}
+.after .alt{padding:2px 6px;line-height:1.15}@media(max-width:620px){.after:has(.alt+.alt){grid-auto-flow:row;grid-template-columns:1fr 1fr}.after:has(.alt+.alt) .go{grid-column:1/-1}.lefty .ask .after:has(.alt+.alt) .go{order:0}}
 .lefty .ask,.lefty .pick{margin:0 auto 0 0}.lefty .step{grid-template-columns:repeat(4,44px) 44px minmax(0,1fr)}.lefty .step>span{order:3;text-align:right}.lefty .step>output{order:2}.lefty .step>i{text-align:left}.lefty .ask .acts .go{order:-1}.lefty .ask>b,.lefty .ask>small{text-align:right}
 .lefty .drill .bar .row{justify-content:flex-start}.lefty .drill .bar>.go,.lefty .drill .bar>.alt{margin:0 auto 0 0}
 @media(max-height:560px){.thumb{width:196px;flex-direction:row;align-items:flex-end}.util,.todo{flex:1}.thumb .go{min-height:44px}.thumb .deal{min-height:52px}.todo small{display:none}.lefty .thumb{flex-direction:row-reverse}}
@@ -681,8 +682,8 @@ function quizBar(q) {
   const k = q.k;
   if (!q.done) return `<div class="ask"><b>Count check</b>${stepper('rc', 'Running count', q.rc, sg)}${stepper('left', 'Decks left', q.left, frac)}${stepper('tc', 'True count', q.tc, sg)}<div class="acts"><button class="alt" data-a="qskip">Skip</button><button class="go" data-a="qgo">Check</button></div></div>`;
   const ln = (n, ok, near, you, is) => `<div class="step"><span>${n}</span><i>${ok ? `<span class="good">\u2713 ${is}</span>` : near ? `<span class="near">\u25b2 Close. You said ${you}, it's ${is}</span>` : `<span class="bad">\u2717 You said ${you}. It's ${is}</span>`}</i></div>`;
-  const tc = sg(Math.round(k.rc / q.use * 10) / 10);
-  return `<div class="ask">${ln('Running count', q.ok.rc, q.near?.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.near?.left, q.left, q.use)}${ln('True count', q.ok.tc, q.near?.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><div class="${q.ok.rc ? '' : 'acts'}">${q.ok.rc ? '' : '<button class="alt" data-a="replay">What did I miss?</button>'}<button class="go" style="width:100%" data-a="qnext">${G.phase === 'play' || G.phase === 'ins' ? 'Back to the hand' : q.mine ? 'Done' : 'Place your bet'}</button></div></div>`;
+  const tc = sg(Math.round(k.rc / q.use * 10) / 10), live = G.phase === 'play' || G.phase === 'ins';
+  return `<div class="ask">${ln('Running count', q.ok.rc, q.near?.rc, sg(q.rc), sg(k.rc))}${ln('Decks left', q.ok.tray, q.near?.left, q.left, q.use)}${ln('True count', q.ok.tc, q.near?.tc, sg(q.tc), tc)}<small>${sg(k.rc)} \u00f7 ${q.use} ${q.use === 1 ? 'deck' : 'decks'} left = ${tc}</small><div class="acts after">${live ? '' : '<button class="alt" data-a="leave">Leave table</button>'}${q.ok.rc ? '' : '<button class="alt" data-a="replay">What did I miss?</button>'}<button class="go" data-a="qnext">${live ? 'Back to the hand' : q.mine ? 'Done' : 'Place your bet'}</button></div></div>`;
 }
 
 // ---------- drills ----------
@@ -852,7 +853,7 @@ const ON = {
   flip: () => { U.left = !U.left; },
   tab: v => { U.tab = v; U.sure = false; U.why = null; U.pick = null; if (C.st === 'run') { clearTimeout(C.t); C.st = 'idle'; } },
   betkeep: () => { U.sheet = null; deal(true); }, betfix: () => { U.bet = U.sheet.to; U.sheet = null; deal(true); },
-  act: choose, deal: () => deal(), sweep: clearTable, chip: v => { const top = BJ.ladder(S.set.unit).at(-1), n = U.bet + +v; U.bet = Math.min(n, top); if (n > top) toast(`${usd(top)} is your top bet.`); }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; U.right = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
+  act: choose, deal: () => deal(), sweep: clearTable, chip: v => { const top = BJ.ladder(S.set.unit).at(-1), n = U.bet + +v; U.bet = Math.min(n, top); if (n > top) toast(`${usd(top)} is your top bet.`); }, clear: () => { U.bet = 0; }, leave: () => { if (G.phase === 'play' || G.phase === 'ins') return toast('Finish this hand first, then you can leave.'); G = BJ.table(S.set); shown = new Set(); U.since = 0; U.quiz = null; U.replay = false; U.right = null; toast('New table: fresh shoe, count at 0.'); }, count: () => { U.show = !U.show; },
   hint: () => { const b = judge('?'); U.sheet = { ...b, want: b.act, pick: '?', why: true }; },
   why: () => { const x = U.sheet; if (x.key[0] === 'i') { x.why = true; return; } U.sheet = null; showMe(x.key, x.want, 'play'); }, dwhy: () => showMe(D.fb.key, D.fb.act, 'drill'),
   ch: v => { U.ch = v; }, sq: v => { U.pick = v; if (U.why) U.why = null; }, unwhy: () => { U.tab = U.why.from; U.why = null; }, back: () => { U.sheet = null; }, force: () => play(U.sheet.pick),
